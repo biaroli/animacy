@@ -270,6 +270,12 @@ class MantellaCompat:
             log.debug("%s", redact(json.dumps(result, ensure_ascii=False)))
         return result
 
+    def _input_mode(self, data: dict) -> str | None:
+        mode = k.INPUT_MODES.get(data.get(k.INPUT_TYPE))
+        if mode == "mic" and self.settings["input_mode"] == "ptt":
+            return "ptt"
+        return mode
+
     async def _start(self, data: dict) -> dict:
         if not self.settings["ai_enabled"]:
             return error_reply(say("AI 服务已暂停", "AI services are paused"))
@@ -280,7 +286,7 @@ class MantellaCompat:
                         nicknames=self.settings["character_nicknames"])
         if not roster.npcs:
             raise SessionError("no_npc", "对话里没有 NPC", "the conversation has no NPC")
-        mode = k.INPUT_MODES.get(data.get(k.INPUT_TYPE), self.settings["input_mode"])
+        mode = self._input_mode(data) or self.settings["input_mode"]
         async with self._lifecycle:
             self._clear_filler()
             await self._stop_ptt()
@@ -305,7 +311,7 @@ class MantellaCompat:
         if last is not None and game_days is not None and game_days + 0.00001 < last:
             return
         updated = (actors(_actor_rows(data[k.ACTORS]), self.db, conversation.language) if k.ACTORS in data else None)
-        mode = k.INPUT_MODES.get(data.get(k.INPUT_TYPE))
+        mode = self._input_mode(data)
         if updated is not None:
             conversation.set_characters(updated)
         if mode:

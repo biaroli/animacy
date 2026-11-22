@@ -73,6 +73,7 @@ class SettingsUI:
     def register(self, app: web.Application) -> None:
         app.router.add_get("/", self.redirect)
         app.router.add_get("/ui", self.index)
+        app.router.add_get("/ui/", self.index)
         app.router.add_static("/ui/static/", STATIC, show_index=False, follow_symlinks=False)
         app.router.add_get("/v1/settings/schema", self.schema)
         app.router.add_get("/v1/settings", self.values)

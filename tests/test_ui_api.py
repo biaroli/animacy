@@ -13,8 +13,11 @@ def test_settings_ui_schema_save_and_secret_redaction(fake_llm, tmp_path):
 
     async def replay():
         async with server(settings, tmp_path) as (client, _):
-            async with client.get("/ui") as response:
-                assert response.status == 200 and "/ui/static/app.js" in await response.text()
+            for path in ("/ui", "/ui/"):
+                async with client.get(path) as response:
+                    page = await response.text()
+                    assert response.status == 200 and "<title>Animacy</title>" in page
+                    assert 'rel="icon" href="/ui/static/logo.png"' in page
             schema = await (await client.get("/v1/settings/schema")).json()
             assert {row["key"] for row in schema["settings"]} == {row.key for row in definitions()}
             assert all(row["label_zh"] and row["label_en"] for row in schema["settings"])

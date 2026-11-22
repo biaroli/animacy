@@ -203,7 +203,7 @@ function table(headings, rows) {
 }
 
 function renderOverview() {
-  const mount = $("overview");
+  const mount = $("overview-content");
   mount.hidden = currentPage().id !== "overview";
   if (mount.hidden) return;
   const metrics = node("div", undefined, "metrics");

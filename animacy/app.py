@@ -206,7 +206,7 @@ def create_app(services: Services) -> web.Application:
     SettingsUI(services).register(app)
 
     async def health(_: web.Request) -> web.Response:
-        return web.json_response({"ok": True, "version": __version__})
+        return web.json_response({"ok": True, "version": __version__}, headers={"X-Animacy-Version": __version__})
 
     async def info(_: web.Request) -> web.Response:
         return web.json_response({

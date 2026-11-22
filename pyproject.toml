@@ -7,6 +7,7 @@ name = "animacy"
 version = "0.1.0"
 description = "Service framework for AI NPCs in open-world games: conversation, actions, memory, voice."
 readme = "README.md"
+license = {file = "LICENSE"}
 requires-python = ">=3.10"
 dependencies = ["aiohttp>=3.8"]
 

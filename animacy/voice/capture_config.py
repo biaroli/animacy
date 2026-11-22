@@ -9,9 +9,11 @@ DEFAULT_HOTKEY = "V"
 
 register(
     Setting("input_mode", "choice", "text", "stt", "怎么跟 NPC 说话", "How you talk to NPCs",
-            "text：在游戏里打字。ptt：按住按键说话，松开就发出去。mic：麦克风一直开着，你停下来一会儿就算说完。",
+            "text：在游戏里打字。ptt：按住按键说话，松开就发出去。mic：听到停顿就提交。"
+            "旧版 Skyrim 游戏端请求麦克风时，选 ptt 可改用按键说话。",
             "text: type in the game. ptt: hold the push-to-talk key while you speak and release it to send. "
-            "mic: the microphone stays open and a short pause ends what you said.",
+            "mic: a short pause ends what you said. Choose ptt to use push-to-talk with older Skyrim clients "
+            "that request microphone input.",
             choices=INPUT_MODES),
     Setting("mic_device", "str", "", "stt", "麦克风", "Microphone",
             "麦克风名字的一部分（例如 USB、Headset）或编号。留空用 Windows 默认录音设备。",

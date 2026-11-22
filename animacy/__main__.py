@@ -95,13 +95,14 @@ def main(argv: list[str] | None = None) -> int:
     serve.add_argument("--port", type=int, help="port (default from settings: 4999)")
     sub.add_parser("check", help="import every module and validate bundled data")
     sub.add_parser("version", help="print the version")
-    importer = sub.add_parser("import-mantella", help="copy Mantella characters and memories into Animacy")
-    importer.add_argument("--from", dest="sources", type=Path, required=True, action="append",
+    importer = sub.add_parser("import-mantella", help="bring Mantella characters, memories or voices into Animacy")
+    importer.add_argument("--from", dest="sources", type=Path, default=[], action="append",
                           help="Mantella user folder or MantellaSoftware directory. Repeat to import both.")
     importer.add_argument("--data-dir", help="destination Animacy data folder")
     importer.add_argument("--game", default="skyrim", choices=("skyrim", "skyrimvr", "fallout4", "fallout4vr"))
     importer.add_argument("--world", help="import memories from this world only")
     importer.add_argument("--register-csv", type=Path, action="append", help="use an existing CSV by reference")
+    importer.add_argument("--voice-config", type=Path, help="reuse ElevenLabs settings from Mantella's config.ini")
     importer.add_argument("--dry-run", action="store_true", help="show what would change")
     args = parser.parse_args(argv)
 
@@ -114,9 +115,12 @@ def main(argv: list[str] | None = None) -> int:
         from animacy.core.paths import resolve_data_dir
         from animacy.games.import_mantella import import_mantella
 
+        if not (args.sources or args.register_csv or args.voice_config):
+            importer.error("specify --from, --register-csv or --voice-config")
         try:
             counts = import_mantella(args.sources, resolve_data_dir(args.data_dir), args.game,
-                                     world=args.world, dry_run=args.dry_run, register_csv=args.register_csv)
+                                     world=args.world, dry_run=args.dry_run, register_csv=args.register_csv,
+                                     voice_config=args.voice_config)
         except (OSError, ValueError) as error:
             print(f"import-mantella failed: {error}", file=sys.stderr)
             return 2

@@ -11,6 +11,8 @@ import aiohttp
 from aiohttp import web
 
 from animacy.app import Services, create_app
+from animacy.core.secrets import resolve
+from animacy.core.settings import Settings
 from animacy.engine.characters import Character
 from animacy.games.character_db import CharacterDB
 from animacy.games.import_mantella import import_mantella
@@ -61,6 +63,40 @@ async def pump(client, topic=2):
         if item != {k.REPLY: k.NPC_TALK}:
             return item
     raise AssertionError("The game never got a line or turn boundary")
+
+
+def test_legacy_microphone_honors_server_push_to_talk(fake_llm, tmp_path):
+    async def replay():
+        async with server(make_settings(fake_llm, input_mode="ptt"), tmp_path) as (client, services):
+            actors = {k.ACTORS: [PLAYER, NPC]}
+            for mode, expected in (("mic_input", "ptt"), ("text_input", "text")):
+                result = await legacy(client, k.START, **actors, **{k.INPUT_TYPE: "mantella_" + mode})
+                assert result[k.REPLY] == k.STARTED
+                assert services.sessions.get().input_mode == expected
+            await legacy(client, k.INPUT, **{k.INPUT_TYPE: "mantella_mic_input"})
+            assert services.sessions.get().input_mode == "ptt"
+    run(replay())
+
+
+def test_import_elevenlabs_voices_without_copying_the_key(tmp_path):
+    ini = tmp_path / "config.ini"
+    key, changed_key = "original-key-01234", "updated-key-56789"
+    text = ('[TTS]\ncustom_tts_provider=ElevenLabs\ncustom_tts_model=eleven_flash_v2_5\n'
+            'custom_tts_voice_map={"小帕":"dragon-voice"}\ncustom_tts_api_key=' + key + '\n\n'
+            '[STT]\ncustom_stt_provider=ElevenLabs\nptt_enabled=True\nptt_hotkey=V\n')
+    ini.write_text(text, encoding="utf-8-sig")
+    dest = tmp_path / "animacy"
+    assert import_mantella([], dest, voice_config=ini, dry_run=True).voice_mappings == 1
+    assert not dest.exists()
+    import_mantella([], dest, voice_config=ini)
+    settings = Settings(dest / "settings.json")
+    assert settings["tts_voice_map"] == {"小帕": "dragon-voice"}
+    assert settings["input_mode"] == "ptt" and settings["ptt_hotkey"] == "V"
+    assert settings["stt_service"] == "elevenlabs"
+    assert key not in settings.path.read_text(encoding="utf-8")
+    assert resolve(settings["tts_api_key"]) == key
+    ini.write_text(text.replace(key, changed_key), encoding="utf-8")
+    assert resolve(settings["tts_api_key"]) == changed_key
 
 
 def test_mantella_protocol_backup_timeout_and_voice_drop(fake_llm, second_llm, tmp_path):

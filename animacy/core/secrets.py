@@ -4,6 +4,7 @@ A secret setting holds one of:
   ""              no key; requests go out without an auth header (local servers, keyless proxies)
   "file:<path>"   the first non-empty line of that file (relative paths are resolved against the data folder)
   "env:<NAME>"    the value of an environment variable
+  "ini:<path>#<section>.<option>"  a value in an existing INI file
   anything else   the key itself
 
 Models on other services (`model@URL` entries of the model chain) take their key from `secret_keys.json` in the data
@@ -15,6 +16,7 @@ from __future__ import annotations
 import os
 import re
 import threading
+from configparser import ConfigParser, Error as ConfigError
 from pathlib import Path
 from typing import Any
 
@@ -37,7 +39,7 @@ def remember(value: str | None) -> None:
 
 
 def describe_source(spec: str | None) -> str | None:
-    """'file', 'env', 'literal' or None (empty): where a secret comes from, safe to show in a UI."""
+    """Where a secret comes from, safe to show in a UI."""
     spec = (spec or "").strip()
     if not spec:
         return None
@@ -45,7 +47,14 @@ def describe_source(spec: str | None) -> str | None:
         return "file"
     if spec.startswith("env:"):
         return "env"
+    if spec.startswith("ini:"):
+        return "ini"
     return "literal"
+
+
+def _reference_path(value: str, base_dir: str | os.PathLike | None) -> Path:
+    path = Path(value.strip().strip('"'))
+    return Path(base_dir) / path if not path.is_absolute() and base_dir is not None else path
 
 
 def resolve(spec: str | None, base_dir: str | os.PathLike | None = None) -> str | None:
@@ -54,16 +63,25 @@ def resolve(spec: str | None, base_dir: str | os.PathLike | None = None) -> str 
     if not spec:
         return None
     if spec.startswith("file:"):
-        path = Path(spec[5:].strip().strip('"'))
-        if not path.is_absolute() and base_dir is not None:
-            path = Path(base_dir) / path
         try:
-            text = path.read_text(encoding="utf-8-sig")
+            text = _reference_path(spec[5:], base_dir).read_text(encoding="utf-8-sig")
         except (OSError, UnicodeDecodeError):
             return None
         value = next((line.strip() for line in text.splitlines() if line.strip()), None)
     elif spec.startswith("env:"):
         value = (os.environ.get(spec[4:].strip()) or "").strip() or None
+    elif spec.startswith("ini:"):
+        filename, _, field = spec[4:].rpartition("#")
+        section, _, option = field.partition(".")
+        if not (filename and section and option):
+            return None
+        try:
+            with _reference_path(filename, base_dir).open(encoding="utf-8-sig") as source:
+                ini = ConfigParser(interpolation=None, strict=False)
+                ini.read_file(source)
+                value = (ini.get(section, option, fallback="") or "").strip() or None
+        except (OSError, ConfigError, UnicodeError, ValueError):
+            return None
     else:
         value = spec
     remember(value)
