@@ -6,6 +6,8 @@
 
 另用隔离的 Skyrim SE 存档，经真实游戏端与 2048 反代发起六人对话。首句模型正文用了 5.92 秒，首句交付游戏协议用了 7.48 秒。三句字幕均已交付。ElevenLabs 合成和上传识别返回 401，本次语音按静音占位交付。用 Animacy 的 Windows 后备服务另测合成、转写和一秒静音。中文样本合成约 0.58 秒、转写约 0.76 秒，静音返回空文本。
 
+第二次在 Skyrim SE 里用 Windows 本机语音、固定模型回复和可重放的录音。开场首句在 1.09 秒交付。NPC 开口时按住 V 一秒并保持静音，松开后原回复的两句仍交付，模型请求仍是一轮。随后复放「你们在这里等我，等我回来」。首次识别省略了后一个「等我」，引发等待和走近两个动作。修正后用同一段音频在 NPC 播放时插话，松键到转写为 1.03 秒，到原地等待的动作回包为 3.38 秒，游戏收到一条等待动作。
+
 SkyrimNet 的同硬件实机对照待跑。其官方发布说明包含流式合成、模型路由和可复用的提示词前缀。 [SkyrimNet 发布说明](https://github.com/MinLL/SkyrimNet-GamePlugin/releases)
 
 ## 2026-11-21 · Skyrim VR 协议
@@ -43,6 +45,7 @@ SkyrimNet 的同硬件实机对照待跑。其官方发布说明包含流式合�
 
 ```powershell
 python -m tools.compare --mantella-install "..\SKSE\Plugins\MantellaSoftware"
+python -m tools.compare --game skyrim --mantella-install "..\SKSE\Plugins\MantellaSoftware"
 ```
 
 生成的进程日志和每轮结果位于 `.tmp/comparison-*`。对照覆盖服务协议。Skyrim VR 实机录音、游戏内语音与口型、动作执行效果和玩家实际感知延迟仍待测试。

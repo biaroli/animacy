@@ -81,6 +81,25 @@ def test_come_here_moves_everyone_to_the_player():
     assert args == {"source": ["小帕", "傲达威英"], "target": "碧落琉琴"}
 
 
+def test_wait_for_me_to_return_does_not_also_make_the_group_walk_over():
+    conv, engine = setup(player(), xiaopa(), xiaohong(), said="你们在这里等我，回来。")
+    items = engine.immediate(conv, conv._gen)
+    assert ids(items) == ["mantella_npc_wait"]
+    assert items[0].actions[0]["arguments"]["source"] == ["小帕", "傲达威英"]
+
+    async def go():
+        return await tool_payloads(engine, conv, ("walk_to", '{"source": ["小帕"]}'))
+
+    assert run(go()) == []
+
+
+def test_separate_wait_and_return_commands_keep_their_own_targets():
+    conv, engine = setup(player(), xiaopa(), xiaohong(), said="小帕，在这里等我。小红，回来。")
+    items = engine.immediate(conv, conv._gen)
+    assert ids(items) == ["mantella_npc_wait", "mantella_npc_moveto"]
+    assert [item.actions[0]["arguments"]["source"] for item in items] == [["小帕"], ["傲达威英"]]
+
+
 def test_group_stop_order_targets_group_even_when_the_next_clause_names_two():
     conv, engine = setup(player(), xiaopa(), xiaohong(), odahviing(),
                          said="你们三个停手，不准打架。小帕，你和小红又打起来了。")

@@ -35,6 +35,8 @@ The same 16 protocol scenarios were replayed with `--game skyrim`. Animacy passe
 
 An isolated Skyrim SE save also opened a six-person conversation through the installed game client and the live model proxy. First model text took 5.92 seconds and the first line reached the game protocol in 7.48 seconds. The game received three subtitle lines. ElevenLabs returned HTTP 401 for synthesis and uploaded recognition, so the first run used silent clips. A separate run through Animacy's Windows fallback synthesized a Chinese test sentence in about 0.58 seconds and transcribed it in about 0.76 seconds. One second of silence returned an empty transcript.
 
+A second Skyrim SE run used Windows desktop speech, fixed model replies and a replayable recording. The opening line arrived in 1.09 seconds. Holding V for one second without speaking let both original lines finish with one model request. In the first command test, recognition clipped a phrase meaning “wait for me to return” and triggered both waiting and walking over. After the fix, the same recording interrupted ongoing playback and produced one wait action. From release, transcription took 1.03 seconds and the game protocol received the action at 3.38 seconds.
+
 A same-hardware SkyrimNet playthrough still needs to be run. Its release notes cover streamed audio, model routing and prompt-prefix caching. [SkyrimNet releases](https://github.com/MinLL/SkyrimNet-GamePlugin/releases)
 
 ### Reproduce

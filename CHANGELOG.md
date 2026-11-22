@@ -10,3 +10,4 @@
 - Kept consecutive push-to-talk recordings in press order, stopped queued NPC speech on interruption, and rebuilt pending replies from the game's latest scene.
 - Resumed local audio after an abandoned push-to-talk press, bounded each game poll by a single deadline, and showed the active turn stage in the settings UI.
 - Added optional offline Windows speech and recognition, and switched away promptly when a realtime recognition session closed before commit.
+- Treated a pause in “等我，回来” as part of a wait request and guarded against conflicting moves for the same NPC.

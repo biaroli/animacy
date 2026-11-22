@@ -39,6 +39,7 @@ log = logging.getLogger("animacy.actions")
 CATALOGUE = Path(__file__).resolve().parents[1] / "data" / "actions" / "bethesda.json"
 _NEGATION = re.compile(r"(?:别|不|不用|不要|没|甭|莫|don't |do not |never |no need to )$", re.IGNORECASE)
 _ALL_WORDS = re.compile(r"你们|你俩|你们俩|大家|都|一起|全体|everyone|all of you|you two|both of you|guys", re.I)
+_WAIT_RETURN_PREFIX = re.compile(r"等我[ \t]*(?:[，,][ \t]*)?$")
 
 register(
     Setting("actions_mode", "choice", "auto", "actions", "动作调用方式", "How actions are called",
@@ -116,8 +117,12 @@ def phrase_spans(text: str, phrase: str) -> list[tuple[int, int]]:
         return []
     if re.fullmatch(r"[a-z][a-z' ]*", needle):
         found = [(m.start(), m.end()) for m in re.finditer(rf"\b{re.escape(needle)}\b", lowered)]
+    elif needle == "等我回来":
+        found = [(m.start(), m.end()) for m in re.finditer(r"等我[ \t]*(?:[，,][ \t]*)?回来", lowered)]
     else:
         found = [(m.start(), m.end()) for m in re.finditer(re.escape(needle), lowered)]
+    if needle == "回来":
+        found = [(s, e) for s, e in found if not _WAIT_RETURN_PREFIX.search(lowered[:s])]
     negated_ok = phrase.startswith(("别", "不", "don't", "stop"))
     return [(s, e) for s, e in found if negated_ok or not _NEGATION.search(lowered[max(0, s - 8):s])]
 
@@ -445,8 +450,11 @@ class ActionEngine:
             if sent["identifier"] == action.identifier and same_target and not action.allow_repeat:
                 self._drop(turn, action, "这一轮已经做过", "already done this turn")
                 return None
-            if (action.group and sent_action is not None and sent_action.group == action.group and same_target
-                    and sent["identifier"] != action.identifier):
+            wait_and_walk = {action.identifier, sent["identifier"]} == {"mantella_npc_wait", "mantella_npc_moveto"}
+            group_conflict = (action.group and sent_action is not None and sent_action.group == action.group
+                              and sent_action.identifier != action.identifier)
+            if same_target and sent_action is not None and (group_conflict or (
+                    wait_and_walk and not (self.requested(action, text) and self.requested(sent_action, text)))):
                 already_in_game = any(sent is f for f in turn.fast)
                 if not already_in_game and self.requested(action, text) and not self.requested(sent_action, text):
                     turn.sent.remove(sent)  # the player asked for this one; the earlier one was a guess
