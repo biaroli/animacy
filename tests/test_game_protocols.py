@@ -15,10 +15,10 @@ from animacy.core.secrets import resolve
 from animacy.core.settings import Settings
 from animacy.engine.characters import Character
 from animacy.games.character_db import CharacterDB
-from animacy.games.import_mantella import import_mantella
+from animacy.games.importer import import_setup
 from animacy.games.profiles import get_profile
 from animacy.protocols.fo4vr_bridge import FILENAME
-from animacy.protocols import mantella_keys as k
+from animacy.protocols import bethesda_keys as k
 from tests.engine.helpers import make_settings
 from tests.fakes import fake_openai as f
 from tests.helpers import run
@@ -65,7 +65,7 @@ async def pump(client, topic=2):
     raise AssertionError("The game never got a line or turn boundary")
 
 
-def test_legacy_microphone_honors_server_push_to_talk(fake_llm, tmp_path):
+def test_game_microphone_honors_server_push_to_talk(fake_llm, tmp_path):
     async def replay():
         async with server(make_settings(fake_llm, input_mode="ptt"), tmp_path) as (client, services):
             actors = {k.ACTORS: [PLAYER, NPC]}
@@ -78,7 +78,7 @@ def test_legacy_microphone_honors_server_push_to_talk(fake_llm, tmp_path):
     run(replay())
 
 
-def test_import_elevenlabs_voices_without_copying_the_key(tmp_path):
+def test_import_elevenlabs_voices_without_copying_the_key(tmp_path, monkeypatch):
     ini = tmp_path / "config.ini"
     key, changed_key = "original-key-01234", "updated-key-56789"
     text = ('[TTS]\ncustom_tts_provider=ElevenLabs\ncustom_tts_model=eleven_flash_v2_5\n'
@@ -86,9 +86,9 @@ def test_import_elevenlabs_voices_without_copying_the_key(tmp_path):
             '[STT]\ncustom_stt_provider=ElevenLabs\nptt_enabled=True\nptt_hotkey=V\n')
     ini.write_text(text, encoding="utf-8-sig")
     dest = tmp_path / "animacy"
-    assert import_mantella([], dest, voice_config=ini, dry_run=True).voice_mappings == 1
+    assert import_setup([], dest, voice_config=ini, dry_run=True).voice_mappings == 1
     assert not dest.exists()
-    import_mantella([], dest, voice_config=ini)
+    import_setup([], dest, voice_config=ini)
     settings = Settings(dest / "settings.json")
     assert settings["tts_voice_map"] == {"小帕": "dragon-voice"}
     assert settings["input_mode"] == "ptt" and settings["ptt_hotkey"] == "V"
@@ -98,8 +98,17 @@ def test_import_elevenlabs_voices_without_copying_the_key(tmp_path):
     ini.write_text(text.replace(key, changed_key), encoding="utf-8")
     assert resolve(settings["tts_api_key"]) == changed_key
 
+    voice_key = tmp_path / "voice key.txt"
+    voice_key.write_text(key, encoding="utf-8")
+    ini.write_text(text.replace(key, 'file:"voice key.txt"'), encoding="utf-8")
+    assert resolve(settings["tts_api_key"]) == key
 
-def test_mantella_protocol_backup_timeout_and_voice_drop(fake_llm, second_llm, tmp_path):
+    monkeypatch.setenv("TEST_IMPORTED_VOICE_KEY", changed_key)
+    ini.write_text(text.replace(key, "env:TEST_IMPORTED_VOICE_KEY"), encoding="utf-8")
+    assert resolve(settings["tts_api_key"]) == changed_key
+
+
+def test_game_protocol_backup_timeout_and_voice_drop(fake_llm, second_llm, tmp_path):
     fake_llm.script("npc-model", f.hang_before_headers())
     fake_llm.script("backup", f.hang_before_headers())
     second_llm.script("other", f.answer("我们到了，旅人。"), f.hang_before_headers())
@@ -112,7 +121,7 @@ def test_mantella_protocol_backup_timeout_and_voice_drop(fake_llm, second_llm, t
     async def replay():
         async with server(settings, tmp_path) as (client, services):
             assert (await legacy(client, k.INIT))[k.REPLY] == k.INITIALIZED
-            assert (await legacy(client, k.CONTINUE))[k.REPLY] == "error"
+            assert (await legacy(client, k.CONTINUE))[k.REPLY] == k.END
             async with client.post("/mantella", data="{") as response:
                 assert (await response.json())[k.REPLY] == "error"
             assert (await legacy(client, "unknown"))[k.REPLY] == "error"
@@ -219,9 +228,9 @@ def test_light_form_matching_and_read_only_import(fake_llm, tmp_path):
     table.write_bytes("name,base_id,race,bio\n小帕,FE18380E,NordRace,记得这张表。".encode("gbk"))
     snapshot = {p.relative_to(source): p.read_bytes() for p in source.rglob("*") if p.is_file()}
     dest = tmp_path / "dest"
-    assert import_mantella([source], dest, dry_run=True).memories == 1 and not dest.exists()
-    assert import_mantella([source], dest).as_dict() == {"overrides": 0, "tables": 1, "summary_files": 1, "memories": 1}
-    assert import_mantella([source], dest).memories == 0
+    assert import_setup([source], dest, dry_run=True).memories == 1 and not dest.exists()
+    assert import_setup([source], dest).as_dict() == {"overrides": 0, "tables": 1, "summary_files": 1, "memories": 1}
+    assert import_setup([source], dest).memories == 0
     assert {p.relative_to(source): p.read_bytes() for p in source.rglob("*") if p.is_file()} == snapshot
 
     from animacy.core.settings import Settings

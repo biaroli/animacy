@@ -67,10 +67,13 @@ register(
             minimum=0, maximum=20),
     Setting("radiant_max_rounds", "int", 3, "conversation", "NPC 之间闲聊几轮", "NPC-only rounds",
             "玩家不在场时，NPC 之间聊几轮就结束。", "Rounds an NPC-only conversation lasts.", minimum=1, maximum=20),
-    Setting("idle_end_seconds", "float", 600.0, "conversation", "游戏多久没动静就结束对话", "End after game silence (s)",
-            "游戏这么多秒没有发来任何请求（崩溃、切出去暂停、连接断了），就结束对话并保存记忆。0 表示不自动结束。",
-            "When the game sends nothing for this long (crash, paused after alt-tab, lost connection), the "
-            "conversation ends and memories are saved. 0 never ends it.", minimum=0, maximum=86400),
+    Setting("idle_end_seconds", "float", 600.0, "conversation", "游戏多久不来取台词就结束对话",
+            "End when the game stops collecting lines (s)",
+            "NPC 有话要说、游戏却这么多秒没来取（崩溃、连接断了），就结束对话并保存记忆。"
+            "轮到你说话时游戏本来就不发请求，所以那时不计时。0 表示不自动结束。",
+            "When an NPC has lines waiting and the game has not collected them for this long (crash, lost "
+            "connection), the conversation ends and memories are saved. While it is your turn the game sends "
+            "nothing by design, so that time does not count. 0 never ends it.", minimum=0, maximum=86400),
     Setting("end_keywords", "list", ["再见", "拜拜", "回头见", "goodbye", "farewell"], "conversation", "结束对话的话",
             "Goodbye words",
             "你说的话只有这几个词（或很短又带着它们）时，NPC 道别并结束对话。",

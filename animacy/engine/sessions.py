@@ -1,8 +1,9 @@
-"""Running conversations, keyed by session id. The Mantella-compatible protocol uses the session 'default'; the
+"""Running conversations, keyed by session id. The Skyrim / Fallout 4 game route uses the session 'default'; the
 native API can run several at once.
 
 Starting a session that is already running ends the old conversation first (its memory is saved). A watchdog ends
-conversations the game has stopped talking to (crash, paused game, lost replies) after `idle_end_seconds`.
+conversations whose lines the game stopped collecting (crash, lost replies) after `idle_end_seconds`; a conversation
+waiting for the player is never ended by it.
 """
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ from typing import Any
 from animacy.core.log import say
 from animacy.engine.characters import Roster
 from animacy.engine.context import Context
-from animacy.engine.conversation import Conversation, EngineDeps
+from animacy.engine.conversation import Conversation, EngineDeps, State
 from animacy.engine.memory_base import ConversationRecord
 from animacy.llm.errors import short_error
 
@@ -98,17 +99,21 @@ class SessionManager:
                             "starting anyway"))
 
     async def check_idle(self) -> list[str]:
-        """End conversations the game has not touched for idle_end_seconds. Returns the ended session ids."""
+        """End conversations whose lines the game stopped collecting for idle_end_seconds. A conversation waiting
+        for the player is left alone: the game sends nothing until the player types or speaks, which can take
+        any length of time. Returns the ended session ids."""
         limit = self.deps.settings["idle_end_seconds"]
         if limit <= 0:
             return []
         now = self.deps.clock.now()
         ended = []
         for session_id, conversation in list(self.sessions.items()):
-            if not conversation.ended and now - conversation.last_touch > limit:
-                log.warning(say(f"游戏 {limit:g} 秒没有动静，结束对话并保存记忆",
-                                f"no request from the game for {limit:g} s; ending the conversation and saving "
-                                f"memories"))
+            if conversation.ended or conversation.state is State.PLAYER_TURN:
+                continue
+            if now - conversation.last_touch > limit:
+                log.warning(say(f"NPC 有话要说，游戏却 {limit:g} 秒没来取，结束对话并保存记忆",
+                                f"the game has not collected the NPC's lines for {limit:g} s; ending the "
+                                f"conversation and saving memories"))
                 await conversation.end(reason="idle")
                 ended.append(session_id)
         return ended

@@ -1,4 +1,5 @@
-"""Run the same Mantella requests against Animacy and an optional isolated Mantella executable."""
+"""Run the same game requests against Animacy and, optionally, an isolated copy of a reference server
+executable, then compare the results."""
 from __future__ import annotations
 
 import argparse
@@ -21,7 +22,7 @@ import aiohttp
 
 from animacy.core.files import atomic_write_json
 from animacy.llm.tokens import count_messages
-from animacy.protocols import mantella_keys as k
+from animacy.protocols import bethesda_keys as k
 from tests.fakes import fake_openai as f
 from tests.fakes.fake_tts import FakeTTS
 from tests.test_game_protocols import NPC, PLAYER

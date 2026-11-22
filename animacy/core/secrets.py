@@ -4,7 +4,7 @@ A secret setting holds one of:
   ""              no key; requests go out without an auth header (local servers, keyless proxies)
   "file:<path>"   the first non-empty line of that file (relative paths are resolved against the data folder)
   "env:<NAME>"    the value of an environment variable
-  "ini:<path>#<section>.<option>"  a value in an existing INI file
+  "ini:<path>#<section>.<option>"  a value or file:/env: reference in an existing INI file
   anything else   the key itself
 
 Models on other services (`model@URL` entries of the model chain) take their key from `secret_keys.json` in the data
@@ -53,7 +53,7 @@ def describe_source(spec: str | None) -> str | None:
 
 
 def _reference_path(value: str, base_dir: str | os.PathLike | None) -> Path:
-    path = Path(value.strip().strip('"'))
+    path = Path(value.strip().strip('"\''))
     return Path(base_dir) / path if not path.is_absolute() and base_dir is not None else path
 
 
@@ -76,12 +76,16 @@ def resolve(spec: str | None, base_dir: str | os.PathLike | None = None) -> str 
         if not (filename and section and option):
             return None
         try:
-            with _reference_path(filename, base_dir).open(encoding="utf-8-sig") as source:
+            path = _reference_path(filename, base_dir)
+            with path.open(encoding="utf-8-sig") as source:
                 ini = ConfigParser(interpolation=None, strict=False)
                 ini.read_file(source)
                 value = (ini.get(section, option, fallback="") or "").strip() or None
         except (OSError, ConfigError, UnicodeError, ValueError):
             return None
+        kind, separator, reference = (value or "").partition(":")
+        if separator and kind.lower() in ("file", "env"):
+            return resolve(f"{kind.lower()}:{reference}", path.parent)
     else:
         value = spec
     remember(value)

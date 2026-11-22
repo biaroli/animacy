@@ -21,7 +21,7 @@ animacy = "animacy.__main__:main"
 include = ["animacy*"]
 
 [tool.setuptools.package-data]
-animacy = ["data/**/*.json", "ui/static/*", "voice/windows_speech.ps1"]
+animacy = ["data/**/*.json", "ui/static/*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

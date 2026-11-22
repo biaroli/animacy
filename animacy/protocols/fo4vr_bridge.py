@@ -9,10 +9,10 @@ from typing import Any
 
 from animacy.core.files import atomic_write_json
 from animacy.core.log import say
-from animacy.protocols import mantella_keys as k
-from animacy.protocols.mantella_compat import MantellaCompat, error_reply
+from animacy.protocols import bethesda_keys as k
+from animacy.protocols.bethesda_http import BethesdaClient, error_reply
 
-log = logging.getLogger("animacy.mantella")
+log = logging.getLogger("animacy.game")
 FILENAME = "_mantella_communication.txt"
 MAX_REQUEST_SIZE = 4 * 1024 * 1024
 
@@ -26,7 +26,7 @@ def _lower_keys(value: Any) -> Any:
 
 
 class FileBridge:
-    def __init__(self, folder: Path, game: MantellaCompat, interval: float = 0.03):
+    def __init__(self, folder: Path, game: BethesdaClient, interval: float = 0.03):
         self.path = folder / FILENAME
         self.game = game
         self.interval = interval

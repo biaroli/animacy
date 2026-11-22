@@ -4,9 +4,9 @@ States: STARTING -> NPC_TURN <-> PLAYER_TURN -> ENDED. The game (or any client) 
   start(), player_input(text), next_item(timeout), npcs_continue(), player_activity(speaking), end()
 next_item() returns Line, ActionItem, PlayerTurn, End or KeepAlive (nothing ready within `timeout`).
 
-Behaviour that differs from Mantella:
+Behaviour worth knowing:
 - Player input that arrives while the NPC is still preparing its first line joins the pending input and the reply is
-  started again with both texts. Mantella kept only the newest push-to-talk result.
+  started again with both texts, so a second push-to-talk press never replaces the first.
 - Only lines handed to the game enter the history, so the model's memory of the conversation matches what was heard.
 - When no model answers (give-up) or an answer stops mid-way, the turn returns to the player with an error flag.
 - The system prompt stays the same from turn to turn; time, weather and people nearby travel in a short note with
@@ -235,6 +235,7 @@ class Conversation:
             stage = "voice_input"
         return {"id": self.id, "state": self.state.value, "kind": self.kind,
                 "participants": [c.name for c in self.roster], "last_error": self.last_error,
+                "player": self.roster.player.name if self.roster.player is not None else None,
                 "paused": self.paused, "stage": stage,
                 "current_turn": active.as_dict() if active is not None else None,
                 "turns": [t.as_dict() for t in self.timings[-5:]]}
@@ -280,11 +281,14 @@ class Conversation:
             log.info(say("对话：换了地点，后面为旧地点写的话不念了", "Conversation: the place changed; the rest of the "
                          "reply, written for the old place, is dropped"))
 
-    def set_characters(self, characters: list[Character]) -> tuple[list[Character], list[Character]]:
-        """Replace the participants with `characters` (the game always sends the full list).
-        Returns (added, removed)."""
-        keys = {c.key for c in characters}
-        removed = self.roster.keep_only(keys)
+    def set_characters(self, characters: list[Character],
+                       remove_missing: bool = True) -> tuple[list[Character], list[Character]]:
+        """Replace the participants with `characters` (the game always sends the full list). With
+        remove_missing=False, or when the list holds no NPC at all, nobody is removed: an incomplete list from the
+        game must not empty the conversation. Returns (added, removed)."""
+        removed: list[Character] = []
+        if remove_missing and any(not c.is_player for c in characters):
+            removed = self.roster.keep_only({c.key for c in characters})
         added, _ = self.roster.add_or_update(characters)
         if added or removed:
             self._memories = self.deps.memory.memories_for(self.world_id, self.roster.npcs)
@@ -309,7 +313,9 @@ class Conversation:
                 return True
         return False
 
-    async def start(self) -> None:
+    async def start(self, greet: bool = True) -> None:
+        """Begin the conversation. greet=False waits for the player (used when a conversation is rebuilt from a
+        player request after the server lost it)."""
         async with self._lock:
             if self.state is not State.STARTING:
                 return
@@ -317,7 +323,7 @@ class Conversation:
             if self.kind == RADIANT:
                 self._add_user("", system_note=self.text("radiant_start"))
                 self._begin_turn()
-            elif self.settings["automatic_greeting"]:
+            elif greet and self.settings["automatic_greeting"]:
                 key = "greet_multi" if self.multi else "greet_single"
                 self._add_user("", system_note=self.text(key, player=player))
                 self._begin_turn()

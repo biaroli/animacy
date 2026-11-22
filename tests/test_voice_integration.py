@@ -12,9 +12,8 @@ from types import SimpleNamespace
 import pytest
 from aiohttp import WSMsgType, web
 
-from animacy.protocols import mantella_compat, mantella_keys as k
+from animacy.protocols import bethesda_http, bethesda_keys as k
 from animacy.vision.window import png_rgb
-from animacy.voice import windows_speech
 from animacy.voice.audio import read_wav
 from animacy.voice.http import VoiceError
 from animacy.voice.stt_providers import LiveTranscript
@@ -75,38 +74,33 @@ def test_live_voice_backup_and_native_wav_input_use_no_auth(fake_llm, tmp_path):
         assert any("我想去龙堡" in str(req.json) for req in fake_llm.chat_requests())
 
 
-def test_voice_providers_fall_back_to_windows_after_upstream_failure(fake_llm, tmp_path, monkeypatch):
-    recognized = []
-    spoken = []
-
-    async def recognize(wav, language, timeout):
-        recognized.append((wav, language))
-        return "等我一下。"
-
-    async def synthesize(text, voice, language, rate, speed, timeout):
-        spoken.append((text, language))
-        return read_wav(make_wav(rate=rate))[0]
-
-    monkeypatch.setattr(windows_speech, "recognize", recognize)
-    monkeypatch.setattr(windows_speech, "synthesize", synthesize)
-    with FakeTTS() as speech, FakeSTT() as stt:
+def test_voice_providers_fall_back_to_the_backup_service_after_upstream_failure(fake_llm, tmp_path):
+    with FakeTTS() as speech, FakeTTS() as backup_speech, FakeSTT() as stt, FakeSTT("等一下。") as backup_stt:
         speech.script("500")
         stt.script("500")
         settings = make_settings(fake_llm, tts_service="openai", tts_url=speech.url + "/v1",
-                                 tts_backup_service="windows", stt_service="openai", stt_url=stt.url + "/v1",
-                                 stt_backup_service="windows")
+                                 tts_backup_service="openai", tts_backup_url=backup_speech.url + "/v1",
+                                 stt_service="openai", stt_url=stt.url + "/v1",
+                                 stt_backup_service="openai", stt_backup_url=backup_stt.url + "/v1")
         sample = make_wav()
 
         async def replay():
             async with server(settings, tmp_path) as (client, _):
                 async with client.post("/v1/test/stt", data=sample) as response:
-                    assert response.status == 200 and (await response.json())["text"] == "等我一下。"
+                    assert response.status == 200 and (await response.json())["text"] == "等一下。"
                 async with client.post("/v1/test/tts", json={"text": "好，我等你。"}) as response:
                     assert response.status == 200 and any(read_wav(await response.read())[0])
 
         run(replay())
-        assert recognized == [(sample, "zh")] and spoken == [("好，我等你。", "zh")]
         assert speech.requests and stt.requests
+        assert backup_speech.requests and backup_stt.requests
+
+
+def test_windows_system_speech_is_not_offered():
+    from animacy.core.settings import REGISTRY
+
+    for key in ("tts_service", "tts_backup_service", "stt_service", "stt_backup_service"):
+        assert "windows" not in REGISTRY[key].choices
 
 
 def test_realtime_stt_keeps_an_error_that_arrived_before_commit():
@@ -202,7 +196,7 @@ def test_two_ptt_presses_interrupt_and_keep_order_with_fresh_game_context(fake_l
 
 @pytest.mark.parametrize("transcript,missing_handoff", [("  …。  ", False), ("算了", False), ("请等一下。", True)])
 def test_ptt_without_new_input_resumes_the_delivered_line(fake_llm, tmp_path, monkeypatch, transcript, missing_handoff):
-    monkeypatch.setattr(mantella_compat, "PTT_HANDOFF_SECONDS", 0.15)
+    monkeypatch.setattr(bethesda_http, "PTT_HANDOFF_SECONDS", 0.15)
     first = "沿着那条小路能走到河边。"
     second = "过桥以后，我们继续往北走。"
     fake_llm.script("npc-model", f.answer(first, second))
@@ -402,7 +396,7 @@ def test_native_first_audio_chunk_arrives_before_synthesis_completes(fake_llm, t
     assert len(prompts) == 1
 
 
-def test_window_image_reaches_mantella_turn_once(fake_llm, tmp_path):
+def test_window_image_reaches_the_game_turn_once(fake_llm, tmp_path):
     fake_llm.script("npc-model", f.answer("确实，有东西。"), f.answer("从那扇门出去就到了。"))
     settings = make_settings(fake_llm, vision_mode="on_request", vision_window_title="Fixture")
 
@@ -428,7 +422,7 @@ def test_window_image_reaches_mantella_turn_once(fake_llm, tmp_path):
     assert all(isinstance(message["content"], str) for message in prompts[1])
 
 
-def test_mantella_local_speaker_starts_before_the_audio_file_is_ready(fake_llm, tmp_path):
+def test_local_speaker_starts_before_the_game_audio_file_is_ready(fake_llm, tmp_path):
     fake_llm.script("npc-model", f.answer("说完我们就出发。"))
     heard = threading.Event()
 

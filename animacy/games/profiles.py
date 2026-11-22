@@ -6,7 +6,7 @@ Bundled profiles live in animacy/data/games/<id>.json. A data folder may add or 
 weather_texts, topic_files, race_names) are merged one level deep, so {"world": {"zh": "..."}} keeps the English
 text.
 
-Facts reproduced for compatibility with the Mantella game-side mod (Mantella.esp):
+Facts reproduced for compatibility with the installed Skyrim / Fallout 4 game side:
 - Skyrim voice files are <topic name>.wav plus .lip in Data\\Sound\\Voice\\Mantella.esp\\MantellaVoice00, topic
   names MantellaDi_MantellaDialogu_00001D8B_1 and MantellaDi_MantellaDialogu_0018B644_1; subtitles longer than 500
   characters are cut.
@@ -61,7 +61,7 @@ class GameProfile:
     name_zh: str = ""
     vr: bool = False
     voice_folder_column: str = ""            # character table column naming the NPC's voice folder
-    mantella_folder: str = ""                # game folder name in Mantella's data folder ("Skyrim", "Fallout4")
+    import_folder: str = ""                # game folder name inside an importable data folder ("Skyrim", "Fallout4")
     race_names: dict[str, dict[str, str]] = field(default_factory=dict)
     weather_by_id: dict[str, dict[str, str]] = field(default_factory=dict)
     extra: dict[str, Any] = field(default_factory=dict)
@@ -291,7 +291,7 @@ def _profile(raw: dict[str, Any]) -> GameProfile:
     values["name"] = str(values.get("name") or ident)
     values["family"] = str(values.get("family") or ident).strip().lower()
     for key in ("extender", "voice_folder", "default_player_voice", "window_title", "actions", "name_zh",
-                "voice_folder_column", "mantella_folder"):
+                "voice_folder_column", "import_folder"):
         if key in values:
             values[key] = str(values[key] or "")
     try:

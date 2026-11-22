@@ -21,6 +21,7 @@ import hashlib
 import heapq
 import json
 import logging
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -114,21 +115,50 @@ class MemoryStore:
     # ---- reading ----
 
     def entries(self, world_id: str, character: Character) -> list[dict]:
+        """Every memory of a character: imported ones first, oldest first, then the ones Animacy wrote. Memories
+        filed under the world name with only its ASCII letters and digits kept (the way earlier setups named a
+        world such as 碧落琉琴1, as "1") are read too, so imported memories are found."""
         folder = self.folder(world_id, character.name, character.ref_id)
         names = dict.fromkeys((character.name, character.base_name))
         ref = character.ref_id
         short = ref[-3:].zfill(6) if ref.startswith("FE") else ref[-6:]
         refs = dict.fromkeys((ref, short, ""))
-        base = self.world_dir(world_id) / "characters"
         imported = {}
-        for name in names:
-            for ident in refs:
-                path = base / character_folder(name, ident) / "imported"
-                for file in sorted(path.glob("*.jsonl")):
-                    for entry in self._read_entries(file):
-                        imported.setdefault(str(entry["text"]), entry)
+        older: list[dict] = []
+        for world in self.world_names(world_id):
+            base = self.root / world / "characters"
+            for name in names:
+                for ident in refs:
+                    path = base / character_folder(name, ident)
+                    for file in sorted((path / "imported").glob("*.jsonl")):
+                        for entry in self._read_entries(file):
+                            imported.setdefault(str(entry["text"]), entry)
+                    if world != self.world_dir(world_id).name and path != folder:
+                        older.extend(self._read_entries(path / "summaries.jsonl"))
+        own = self._read_entries(folder / "summaries.jsonl")
+        seen = set(imported) | {str(e["text"]) for e in own}
+        older = [e for e in older if str(e["text"]) not in seen]
         return (sorted(imported.values(), key=lambda e: (e.get("created_at", 0), e.get("part", 0), e.get("index", 0)))
-                + self._read_entries(folder / "summaries.jsonl"))
+                + older + own)
+
+    def world_names(self, world_id: str) -> list[str]:
+        """Folder names to read memories of this world from: its own, then its ASCII-only form if that exists."""
+        own = self.world_dir(world_id).name
+        names = [own]
+        ascii_only = re.sub(r"[^A-Za-z0-9]+", "", world_id or "")
+        if ascii_only and safe_name(ascii_only) != own and (self.root / safe_name(ascii_only)).is_dir():
+            names.append(safe_name(ascii_only))
+        return names
+
+    def latest_world(self) -> str | None:
+        """The world written to most recently, for a conversation the game continues after a server restart."""
+        try:
+            worlds = [p for p in self.root.iterdir() if p.is_dir()]
+        except OSError:
+            return None
+        if not worlds:
+            return None
+        return max(worlds, key=lambda p: p.stat().st_mtime).name
 
     def summary_folders(self) -> list[dict]:
         if not self.root.is_dir():

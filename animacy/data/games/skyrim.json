@@ -10,7 +10,7 @@
   "voice_delivery": "file_drop",
   "voice_folder": "MantellaVoice00",
   "voice_folder_column": "skyrim_voice_folder",
-  "mantella_folder": "Skyrim",
+  "import_folder": "Skyrim",
   "topic_files": {
     "1": "MantellaDi_MantellaDialogu_00001D8B_1",
     "2": "MantellaDi_MantellaDialogu_0018B644_1"

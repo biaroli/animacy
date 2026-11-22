@@ -42,9 +42,9 @@ Context may also include `game_days`, `weather`, `weather_id`, `weather_classifi
 
 Request errors contain `ok:false`, `code` and `error`. A `409` means the session already has an output reader or the requested line expired or was cancelled.
 
-## Mantella compatibility
+## Skyrim / Fallout 4 game route
 
-Send game requests to `POST /Mantella`. Route matching is case-insensitive. Use `mantella_initialize`, `mantella_start_conversation`, `mantella_continue_conversation`, `mantella_player_input` and `mantella_end_conversation` in the request's `mantella_request_type` field. The game client chooses the voice slot through `mantella_topicinfofile`.
+The installed Skyrim and Fallout 4 game scripts send requests to `POST /Mantella`. The route and the field names starting with `mantella_` are fixed by those scripts, so Animacy accepts them as they are. Route matching is case-insensitive. Use `mantella_initialize`, `mantella_start_conversation`, `mantella_continue_conversation`, `mantella_player_input` and `mantella_end_conversation` in the request's `mantella_request_type` field. The game client chooses the voice slot through `mantella_topicinfofile`.
 
 ```json
 {"mantella_request_type":"mantella_initialize"}
@@ -54,7 +54,7 @@ Send game requests to `POST /Mantella`. Route matching is case-insensitive. Use 
 {"mantella_reply_type":"mantella_init_completed"}
 ```
 
-A continue request that times out returns `mantella_reply_type: mantella_npc_talk` so the game can poll again. A completed line has a nested `mantella_npc_talk` object. Malformed or unrecognized requests return `mantella_reply_type: error` with `mantella_message`.
+A continue request that times out returns `mantella_reply_type: mantella_npc_talk` so the game can poll again. A completed line has a nested `mantella_npc_talk` object. The game ends the conversation on any `mantella_reply_type: error`, so the server never sends one in the middle of a conversation. Unreadable actor or context fields are skipped and the rest of the request applies. A failed poll is answered with an empty `mantella_npc_talk` so the game polls again, and a failed player input with `mantella_player_talk` so the player can say it again. Five failures in a row end the conversation. After a server restart, a player input still carries the participants and the context, so the server rebuilds the conversation from them and answers without a greeting. Only an unusable start request or an unknown request type returns `error`.
 
 Skyrim uses WAV files and optional LIP files. Fallout 4 needs `xWMAEncode.exe` and `Fuz_extractor.exe` to pack FUZ audio. For Fallout 4 VR, set `fo4vr_bridge_folder`. The bridge reads JSON from `_mantella_communication.txt`, accepts requests containing `mantella_route` and replaces the file with a reply.
 

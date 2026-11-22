@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from animacy.core.settings import Setting, register
 
-TTS_SERVICES = ("none", "elevenlabs", "openai", "gpt_sovits", "windows", "template")
-STT_SERVICES = ("none", "elevenlabs", "openai", "windows", "template")
+TTS_SERVICES = ("none", "elevenlabs", "openai", "gpt_sovits", "template")
+STT_SERVICES = ("none", "elevenlabs", "openai", "template")
 
 _KEY_HELP_ZH = "可以留空（本地服务或自带密钥的代理）。写成 file:路径 或 env:变量名，密钥就不会出现在设置文件里。"
 _KEY_HELP_EN = ("May be empty (local services, proxies that add the key). Write file:path or env:NAME to keep the key "
@@ -20,10 +20,10 @@ register(
     Setting("tts_service", "choice", "none", "tts", "语音合成服务", "Speech service",
             "none：不合成语音，只显示字幕（按句子长度给一段静音）。elevenlabs：ElevenLabs。openai：OpenAI 或兼容 "
             "/v1/audio/speech 的服务（Kokoro、CosyVoice 等）。gpt_sovits：本机 GPT-SoVITS api_v2。"
-            "windows：系统自带的本机音色。template：自己写请求模板的任意 HTTP 接口。",
+            "template：自己写请求模板的任意 HTTP 接口。",
             "none: no speech, subtitles only (with silence as long as the line). elevenlabs: ElevenLabs. openai: OpenAI "
             "or any service with /v1/audio/speech (Kokoro, CosyVoice ...). gpt_sovits: a local GPT-SoVITS api_v2. "
-            "windows: installed Windows voices. template: any HTTP API described by your own request template.",
+            "template: any HTTP API described by your own request template.",
             choices=TTS_SERVICES),
     Setting("tts_url", "str", "", "tts", "语音服务地址", "Speech service URL",
             "留空用默认地址：ElevenLabs https://api.elevenlabs.io，OpenAI https://api.openai.com/v1，GPT-SoVITS "
@@ -140,10 +140,10 @@ register(
     Setting("stt_service", "choice", "none", "stt", "语音识别服务", "Speech recognition service",
             "none：不识别语音，只用打字输入。elevenlabs：ElevenLabs Scribe（支持按住说话时实时识别）。openai：OpenAI 或兼容 "
             "/v1/audio/transcriptions 的服务（Groq、SiliconFlow、本机 whisper 服务等）。"
-            "windows：系统自带的本机听写。template：自己写请求模板。",
+            "template：自己写请求模板。",
             "none: no speech input, typed text only. elevenlabs: ElevenLabs Scribe (streams while the push-to-talk "
             "key is held). openai: OpenAI or any service with /v1/audio/transcriptions (Groq, SiliconFlow, a local "
-            "whisper server ...). windows: installed Windows dictation. template: your own request template.",
+            "whisper server ...). template: your own request template.",
             choices=STT_SERVICES),
     Setting("stt_url", "str", "", "stt", "识别服务地址", "Recognition service URL",
             "留空用默认地址：ElevenLabs https://api.elevenlabs.io，OpenAI https://api.openai.com/v1。模板模式必须填写。",

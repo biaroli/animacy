@@ -42,9 +42,9 @@
 
 请求错误包含 `ok:false`、`code` 和 `error`。`409` 表示该会话的输出正在由另一客户端读取，或台词已取消或过期。
 
-## Mantella 兼容模式
+## Skyrim / Fallout 4 游戏端路由
 
-向 `POST /Mantella` 发送 `mantella_request_type`。路由名称大小写均可。调用顺序为 `mantella_initialize`、`mantella_start_conversation`、轮询 `mantella_continue_conversation`、提交 `mantella_player_input`，最后 `mantella_end_conversation`。请求轮询时交替告诉服务使用哪个 `mantella_topicinfofile`。
+已装好的 Skyrim、Fallout 4 游戏端脚本向 `POST /Mantella` 发送 `mantella_request_type`。路由名和 `mantella_` 开头的字段名由游戏端脚本写死，Animacy 原样接收。路由名称大小写均可。调用顺序为 `mantella_initialize`、`mantella_start_conversation`、轮询 `mantella_continue_conversation`、提交 `mantella_player_input`，最后 `mantella_end_conversation`。请求轮询时交替告诉服务使用哪个 `mantella_topicinfofile`。
 
 ```json
 {"mantella_request_type":"mantella_initialize"}
@@ -54,7 +54,7 @@
 {"mantella_reply_type":"mantella_init_completed"}
 ```
 
-没有台词准备好时，轮询会返回只含 `mantella_reply_type: mantella_npc_talk` 的对象，客户端再轮询一次。带台词的回复包含 `mantella_npc_talk` 嵌套对象。未知请求及格式错误返回 `mantella_reply_type: error` 和 `mantella_message`。
+没有台词准备好时，轮询会返回只含 `mantella_reply_type: mantella_npc_talk` 的对象，客户端再轮询一次。带台词的回复包含 `mantella_npc_talk` 嵌套对象。游戏端收到 `mantella_reply_type: error` 会直接结束对话，所以对话进行中服务不发这种回复：读不了的人物或环境字段跳过，其余照常处理；轮询失败时回复空的 `mantella_npc_talk` 让游戏再问一次，玩家输入失败时回复 `mantella_player_talk` 让玩家再说一次；连续失败 5 次才结束对话。服务重启后游戏发来的玩家输入带着人物和环境，服务据此重建对话，不打招呼，直接回答。只有开始对话的请求无效或类型未知时返回 `error`。
 
 Skyrim 的服务端交付是 WAV 和可选的 LIP。Fallout 4 需要 `xWMAEncode.exe` 和 `Fuz_extractor.exe` 来生成 FUZ。Fallout 4 VR 文件桥通过 `fo4vr_bridge_folder/_mantella_communication.txt` 接收含 `mantella_route` 的 JSON 请求，再将同一文件原子替换为回复。
 

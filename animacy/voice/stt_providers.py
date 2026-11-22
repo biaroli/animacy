@@ -11,7 +11,6 @@ import wave
 import aiohttp
 
 from animacy.core.log import say
-from animacy.voice import windows_speech
 from animacy.voice.audio import read_wav
 from animacy.voice.http import VoiceError, VoiceHTTP, api_key, auth_headers, elevenlabs_base, endpoint, form_fields
 from animacy.voice.http import json_path, template
@@ -142,9 +141,6 @@ class Recognition:
             return await self._upload(wav, language, names, backup, backup=True)
 
     async def _upload(self, wav: bytes, language: str, names: list[str], provider: str, *, backup: bool) -> str:
-        if provider == "windows":
-            _, _, _, code = self._config(provider, language, backup)
-            return clean_transcription(await windows_speech.recognize(wav, code, self.settings["stt_timeout"]))
         url, key, model, code = self._config(provider, language, backup)
         prompt = self.settings["stt_prompt"] or ("以下是普通话的句子，请使用简体中文。" if code == "zh" else "")
         terms = self._terms(names)

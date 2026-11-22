@@ -74,9 +74,8 @@ async def _serve(data_dir: Path, host: str | None, port: int | None) -> int:
         try:
             await site.start()
         except OSError as error:
-            log.error(say(f"端口 {port} 打不开（{error.strerror or error}）。可能 Mantella 或另一个 Animacy 正在用它",
-                          f"cannot open port {port} ({error.strerror or error}); Mantella or another Animacy may "
-                          f"be using it"))
+            log.error(say(f"端口 {port} 打不开（{error.strerror or error}）。请检查它是否已被占用。",
+                          f"Cannot open port {port} ({error.strerror or error}). Check what is listening on it."))
             return 3
         log.info(say(f"Animacy {__version__} 已启动：http://{host}:{port}  数据文件夹：{data_dir}  日志：{log_file}",
                      f"Animacy {__version__} is running at http://{host}:{port}  data: {data_dir}  log: {log_file}"))
@@ -88,21 +87,23 @@ async def _serve(data_dir: Path, host: str | None, port: int | None) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="animacy", description="AI NPC service for open-world games")
-    sub = parser.add_subparsers(dest="command")
+    sub = parser.add_subparsers(dest="command", metavar="{serve,check,version,import}")
     serve = sub.add_parser("serve", help="run the server")
     serve.add_argument("--data-dir", help="data folder (default: ANIMACY_DATA_DIR or Documents/My Games/Animacy)")
     serve.add_argument("--host", help="listen address (default from settings: 127.0.0.1)")
     serve.add_argument("--port", type=int, help="port (default from settings: 4999)")
     sub.add_parser("check", help="import every module and validate bundled data")
     sub.add_parser("version", help="print the version")
-    importer = sub.add_parser("import-mantella", help="bring Mantella characters, memories or voices into Animacy")
+    importer = sub.add_parser("import", help="bring characters, memories and voice settings from an earlier setup",
+                              description="Copy characters, memories and voice settings from an earlier setup. "
+                                          "The source folders are only read.")
     importer.add_argument("--from", dest="sources", type=Path, default=[], action="append",
-                          help="Mantella user folder or MantellaSoftware directory. Repeat to import both.")
+                          help="user data folder or server folder of the earlier setup. Repeat to import both.")
     importer.add_argument("--data-dir", help="destination Animacy data folder")
     importer.add_argument("--game", default="skyrim", choices=("skyrim", "skyrimvr", "fallout4", "fallout4vr"))
     importer.add_argument("--world", help="import memories from this world only")
     importer.add_argument("--register-csv", type=Path, action="append", help="use an existing CSV by reference")
-    importer.add_argument("--voice-config", type=Path, help="reuse ElevenLabs settings from Mantella's config.ini")
+    importer.add_argument("--voice-config", type=Path, help="reuse the ElevenLabs settings of an earlier config.ini")
     importer.add_argument("--dry-run", action="store_true", help="show what would change")
     args = parser.parse_args(argv)
 
@@ -111,18 +112,18 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "version":
         print(__version__)
         return 0
-    if args.command == "import-mantella":
+    if args.command == "import":
         from animacy.core.paths import resolve_data_dir
-        from animacy.games.import_mantella import import_mantella
+        from animacy.games.importer import import_setup
 
         if not (args.sources or args.register_csv or args.voice_config):
             importer.error("specify --from, --register-csv or --voice-config")
         try:
-            counts = import_mantella(args.sources, resolve_data_dir(args.data_dir), args.game,
+            counts = import_setup(args.sources, resolve_data_dir(args.data_dir), args.game,
                                      world=args.world, dry_run=args.dry_run, register_csv=args.register_csv,
                                      voice_config=args.voice_config)
         except (OSError, ValueError) as error:
-            print(f"import-mantella failed: {error}", file=sys.stderr)
+            print(f"import failed: {error}", file=sys.stderr)
             return 2
         print(json.dumps({"dry_run": args.dry_run, **counts.as_dict()}, ensure_ascii=False))
         return 0

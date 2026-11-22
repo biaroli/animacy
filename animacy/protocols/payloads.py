@@ -47,30 +47,44 @@ def _audible(row: dict, hearing_distance: float | None) -> bool:
     )
 
 
-def actors(value: Any, db: CharacterDB, language: str) -> list[Character]:
+def actors(value: Any, db: CharacterDB, language: str, *, dropped: list[str] | None = None) -> list[Character]:
+    """Characters from actor rows. With a `dropped` list, a row that cannot be used (no name, wrong types) is
+    skipped and its reason appended there; without one the first bad row raises ValueError."""
     characters = []
     for row in list_value(value, "actors"):
-        row = object_value(row, "actor")
-        name = str(row.get("name") or "").strip()
-        if not name:
-            raise ValueError("Each actor must have a name")
-        player = flag(row.get("is_player"))
-        if not player and not _audible(row, number(db.profile.extra.get("hearing_distance"))):
+        try:
+            character = _actor(row, db, language)
+        except (ValueError, TypeError, OverflowError) as error:
+            if dropped is None:
+                raise
+            dropped.append(str(error))
             continue
-        custom = object_value(row.get("custom_values") or {}, "actor custom_values").copy()
-        character = Character(
-            name=name, ref_id=form_id(row.get("ref_id")), base_id=form_id(row.get("base_id")), is_player=player,
-            gender=int(number(row.get("gender")) or 0), race=str(row.get("race") or ""),
-            voice_type=editor_id(row.get("voice_type")), relationship_rank=int(number(row.get("relationship_rank")) or 0),
-            in_combat=flag(row.get("in_combat")), is_enemy=flag(row.get("is_enemy")),
-            equipment=object_value(row.get("equipment") or {}, "actor equipment"), custom_values=custom,
-            bio=str(row.get("bio") or ""), voice=str(row.get("voice") or custom.get("pc_voicemodel") or ""),
-            language=str(row.get("language") or ""),
-            tags=[str(v) for v in list_value(row.get("tags") or [], "actor tags")],
-            overrides=object_value(row.get("overrides") or {}, "actor overrides"),
-        )
-        characters.append(db.enrich(character, language))
+        if character is not None:
+            characters.append(character)
     return characters
+
+
+def _actor(row: Any, db: CharacterDB, language: str) -> Character | None:
+    row = object_value(row, "actor")
+    name = str(row.get("name") or "").strip()
+    if not name:
+        raise ValueError("Each actor must have a name")
+    player = flag(row.get("is_player"))
+    if not player and not _audible(row, number(db.profile.extra.get("hearing_distance"))):
+        return None
+    custom = object_value(row.get("custom_values") or {}, "actor custom_values").copy()
+    character = Character(
+        name=name, ref_id=form_id(row.get("ref_id")), base_id=form_id(row.get("base_id")), is_player=player,
+        gender=int(number(row.get("gender")) or 0), race=str(row.get("race") or ""),
+        voice_type=editor_id(row.get("voice_type")), relationship_rank=int(number(row.get("relationship_rank")) or 0),
+        in_combat=flag(row.get("in_combat")), is_enemy=flag(row.get("is_enemy")),
+        equipment=object_value(row.get("equipment") or {}, "actor equipment"), custom_values=custom,
+        bio=str(row.get("bio") or ""), voice=str(row.get("voice") or custom.get("pc_voicemodel") or ""),
+        language=str(row.get("language") or ""),
+        tags=[str(v) for v in list_value(row.get("tags") or [], "actor tags")],
+        overrides=object_value(row.get("overrides") or {}, "actor overrides"),
+    )
+    return db.enrich(character, language)
 
 
 def context_values(value: Any, db: CharacterDB, language: str) -> dict:

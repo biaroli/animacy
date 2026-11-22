@@ -38,6 +38,7 @@ def test_health_and_info():
     assert status == 200 and health == {"ok": True, "version": __version__}
     assert status2 == 200 and info["version"] == __version__
     assert {"python", "aiohttp", "protocols", "games"} <= set(info)
+    assert info["protocols"] == ["bethesda_http", "native_v1"]
 
 
 def test_a_crashing_handler_returns_json_500_and_the_server_keeps_going():

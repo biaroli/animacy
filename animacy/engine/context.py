@@ -18,7 +18,7 @@ _LOW_VALUE = re.compile(
     r" cast the spell| consumed | (?:un)?equipped(?: |$)| is searching for | is no longer in combat"
     r"| has entered combat with | picked up ?/ ?took | dropped ?/ ?gave |^Characters nearby"
 )
-# never worth a token: gear swaps (outfit mods send dozens per cell change) and Mantella's own boilerplate
+# never worth a token: gear swaps (outfit mods send dozens per cell change) and the spell names the game scripts report
 _DROP = re.compile(r" (?:un)?equipped(?: |$)|\(Add to Mantella conversation\)|\(Start Mantella conversation\)"
                    r"|\(Remove from Mantella conversation\)|^\S+ took damage\.?$|TG01Hellos", re.IGNORECASE)
 _PICKUP = re.compile(r"^(?P<who>.+?) picked up ?/ ?took (?P<item>.+?)(?: from (?P<src>.+?))?\.?$")

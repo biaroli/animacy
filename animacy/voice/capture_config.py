@@ -60,10 +60,11 @@ register(
             "When what you said is only this phrase, or ends with it as a separate phrase (\"I wanted to ask, never "
             "mind\"), it is not sent to the NPC."),
     Setting("voice_playback", "choice", "game", "tts", "NPC 的声音在哪里放", "Where NPC voices play",
-            "game：交给游戏播放。Skyrim 兼容模式也支持本机音频。local_stream 在播放器空闲时接管，"
-            "first_line_local 只接管首句。PCM 可边接收边播。",
-            "game: the game plays each line. Skyrim compatibility mode also supports PC output. local_stream uses it "
-            "when free, while first_line_local uses it for the opening line. PCM can play during synthesis.",
+            "game：语音文件交给游戏，在 NPC 身上播放，有口型。local_stream：电脑扬声器空着时，每句边合成边在电脑上播，"
+            "字幕照常进游戏。first_line_local：只有第一句在电脑上边合成边播，后面的交给游戏。",
+            "game: voice files go to the game and play on the NPC, with lip sync. local_stream: while the PC "
+            "speakers are free, each line plays there as it is synthesised; subtitles still go to the game. "
+            "first_line_local: only the first line plays on the PC as it is synthesised; the rest go to the game.",
             choices=PLAYBACK_MODES),
     Setting("playback_device", "str", "", "tts", "电脑上的播放设备", "PC playback device",
             "local_stream 和 first_line_local 用的扬声器或耳机：名字的一部分或编号。留空用 Windows 默认播放设备。",

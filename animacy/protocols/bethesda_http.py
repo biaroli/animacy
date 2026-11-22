@@ -1,4 +1,10 @@
-"""Translate the installed Mantella game client's requests into engine operations."""
+"""The HTTP route the Skyrim and Fallout 4 game scripts call on port 4999, translated into engine calls.
+
+The scripts end a conversation whenever a reply has the type "error", so a request that fails in the middle
+of a conversation is answered with a reply that keeps it going (the game polls again or asks the player),
+and a player request for a conversation this server no longer has rebuilds it from the participants and
+context the request carries.
+"""
 from __future__ import annotations
 
 import asyncio
@@ -20,12 +26,12 @@ from animacy.engine.sessions import DEFAULT_SESSION, SessionError, SessionManage
 from animacy.engine.tts import SilentTTS
 from animacy.games.character_db import CharacterDB
 from animacy.games.voice_drop import VoiceDrop
-from animacy.protocols import mantella_keys as k
+from animacy.protocols import bethesda_keys as k
 from animacy.protocols.payloads import actors, context_values, flag, list_value, number, object_value
 from animacy.voice.playback import LocalPlayback
 from animacy.voice.ptt import PushToTalk
 
-log = logging.getLogger("animacy.mantella")
+log = logging.getLogger("animacy.game")
 Transcribe = Callable[[Conversation], Awaitable[str]]
 Observe = Callable[[Conversation, str], Awaitable[str | None]]
 PTTFactory = Callable[[Conversation], PushToTalk]
@@ -63,14 +69,17 @@ def _lookup(payload: dict, fields: dict[str, str]) -> dict:
 
 
 def _actor_rows(value: Any) -> list[dict]:
+    """Actor rows in Animacy's field names. Rows that are not objects become empty rows, which the actor parser
+    then skips, so one damaged row never costs the whole request."""
     rows = []
-    for raw in list_value(value, k.ACTORS):
-        row = _lookup(object_value(raw, "actor"), _ACTOR_FIELDS)
+    for raw in value if isinstance(value, list) else []:
+        row = _lookup(raw if isinstance(raw, dict) else {}, _ACTOR_FIELDS)
         for key in ("ref_id", "base_id"):
             raw_id = row.get(key)
             if isinstance(raw_id, str) and re.fullmatch(r"[+-]?\d+", raw_id):
                 row[key] = int(raw_id)
-        custom = object_value(row.get("custom_values") or {}, "actor custom values")
+        custom = row.get("custom_values")
+        custom = custom if isinstance(custom, dict) else {}
         row["custom_values"] = {**custom, **_lookup(custom, {
             "description": "pc_description", "pc_voicemodel": "pc_voicemodel", "pc_voiceplayerinput": "pc_voiceplayerinput",
         })}
@@ -98,7 +107,39 @@ def _context(raw: Any, db: CharacterDB, language: str) -> dict:
     return context_values(data, db, language)
 
 
-class MantellaCompat:
+def _lenient_context(raw: Any, db: CharacterDB, language: str) -> dict:
+    """The context of a game request. A field that cannot be read is left out; the rest still applies."""
+    try:
+        return _context(raw, db, language)
+    except (ValueError, TypeError, OverflowError) as error:
+        if not isinstance(raw, dict):
+            log.warning(say("游戏发来的环境信息不是对象，这次不更新环境", "Game context is not an object; skipped"))
+            return {}
+        out: dict = {}
+        skipped = []
+        for key, value in raw.items():
+            try:
+                out.update(_context({key: value}, db, language))
+            except (ValueError, TypeError, OverflowError):
+                skipped.append(str(key))
+        log.warning(say(f"游戏发来的环境信息里有读不了的字段，已跳过：{'、'.join(skipped) or error}",
+                        f"Skipped unreadable game context fields: {', '.join(skipped) or error}"))
+        return out
+
+
+def _response_for_failure(kind: Any) -> dict:
+    """What to answer when a request could not be handled. The game ends the conversation on an 'error' reply,
+    so mid-conversation requests get a reply that keeps it going: the game polls again or asks the player."""
+    if kind == k.CONTINUE:
+        return _reply(k.NPC_TALK)
+    if kind in (k.INPUT, k.TRANSCRIPTION_REPLY):
+        return _reply(k.PLAYER_TALK)
+    if kind == k.END:
+        return _reply(k.END)
+    return error_reply(say("处理游戏请求失败，请查看 Animacy 日志", "Game request failed. See the Animacy log."))
+
+
+class BethesdaClient:
     def __init__(self, sessions: SessionManager, db: CharacterDB, voice: VoiceDrop, *,
                  transcribe: Transcribe | None = None, observe: Observe | None = None,
                  playback: LocalPlayback | None = None, ptt_factory: PTTFactory | None = None):
@@ -118,6 +159,33 @@ class MantellaCompat:
         self._capture = asyncio.Lock()
         self._filler: ReplyFiller | None = None
         self._filler_tasks: set[asyncio.Task] = set()
+        self._world: str | None = None
+        self._failures = 0
+
+    def _actors(self, value: Any, language: str) -> tuple[list, int]:
+        """Characters of a request and how many rows had to be skipped."""
+        dropped: list[str] = []
+        characters = actors(_actor_rows(value), self.db, language, dropped=dropped)
+        if dropped:
+            log.warning(say(f"游戏发来的人物里有 {len(dropped)} 个读不了（{dropped[0]}），跳过它们，其余照常",
+                            f"Skipped {len(dropped)} unreadable actor entries from the game ({dropped[0]})"))
+        return characters, len(dropped)
+
+    def _attach(self, conversation: Conversation) -> None:
+        if self.playback is None:
+            return
+        conversation.on_pcm = lambda gen, index, pcm, rate: self.playback.samples(
+            conversation, gen, index, pcm, rate, allow_start=not self._ptt_blocks_output())
+        conversation.on_cancel = lambda: self.playback.abort(conversation.id)
+        conversation.on_end(lambda _: self.playback.abort(conversation.id)
+                            if conversation.end_reason in ("game_ended", "replaced", "shutdown", "ai_paused")
+                            else None)
+
+    def _world_for_rebuild(self) -> str:
+        if self._world:
+            return self._world
+        latest = getattr(self.sessions.deps.memory, "latest_world", None)
+        return (latest() if callable(latest) else None) or "default"
 
     def _clear_filler(self) -> None:
         filler, self._filler = self._filler, None
@@ -241,9 +309,9 @@ class MantellaCompat:
         return web.json_response(await self.handle(payload))
 
     async def handle(self, payload: Any) -> dict:
+        kind = payload.get(k.REQUEST) if isinstance(payload, dict) else None
         try:
             data = object_value(payload, "request")
-            kind = data.get(k.REQUEST)
             if self.settings["show_http_debug"]:
                 log.debug("%s", redact(json.dumps(data, ensure_ascii=False)))
             if kind == k.INIT:
@@ -258,17 +326,37 @@ class MantellaCompat:
                 result = await self._end(data)
             else:
                 result = error_reply(say("未知的游戏请求类型", "Unknown game request type"))
+            self._failures = 0
         except SessionError as error:
-            result = error_reply(error.message())
-        except (ValueError, TypeError, OverflowError) as error:
-            log.warning("Invalid Mantella request: %s", redact(str(error)))
-            result = error_reply(say("游戏请求字段无效", "Invalid game request fields"))
-        except Exception:
-            log.exception("Mantella request failed")
-            result = error_reply(say("处理游戏请求失败，请查看 Animacy 日志", "Game request failed. See the Animacy log."))
+            log.warning("%s", error.message())
+            result = _reply(k.END) if kind in (k.CONTINUE, k.INPUT, k.TRANSCRIPTION_REPLY) else \
+                error_reply(error.message())
+        except Exception as error:
+            if isinstance(error, (ValueError, TypeError, OverflowError)):
+                log.warning(say(f"游戏请求有读不了的内容（{redact(str(error))}），这次跳过，对话继续",
+                                f"Unreadable game request ({redact(str(error))}); skipped, the conversation goes on"))
+            else:
+                log.exception("game request failed")
+            result = await self._after_failure(kind)
         if self.settings["show_http_debug"]:
             log.debug("%s", redact(json.dumps(result, ensure_ascii=False)))
         return result
+
+    async def _after_failure(self, kind: Any) -> dict:
+        """Keep the conversation going after a failed request. The game asks again at once, so a failure that
+        repeats is slowed down, and after five in a row the conversation ends instead of looping."""
+        self._failures += 1
+        if self._failures >= 5 and kind in (k.CONTINUE, k.INPUT, k.TRANSCRIPTION_REPLY):
+            log.error(say("游戏请求连续 5 次处理失败，结束这段对话并保存记忆",
+                          "Five game requests in a row failed; ending the conversation and saving memories"))
+            self._failures = 0
+            try:
+                await self.sessions.end(reason="failed")
+            except Exception:
+                log.exception("ending the conversation after failures failed")
+            return _reply(k.END)
+        await asyncio.sleep(min(2.0, 0.25 * self._failures))
+        return _response_for_failure(kind)
 
     def _input_mode(self, data: dict) -> str | None:
         mode = k.INPUT_MODES.get(data.get(k.INPUT_TYPE))
@@ -281,39 +369,63 @@ class MantellaCompat:
             return error_reply(say("AI 服务已暂停", "AI services are paused"))
         language = self.settings["language"]
         context = Context(language=language)
-        context.update(**_context(data.get(k.CONTEXT, {}), self.db, language))
-        roster = Roster(actors(_actor_rows(data.get(k.ACTORS, [])), self.db, language),
-                        nicknames=self.settings["character_nicknames"])
+        context.update(**_lenient_context(data.get(k.CONTEXT, {}), self.db, language))
+        characters, _ = self._actors(data.get(k.ACTORS, []), language)
+        roster = Roster(characters, nicknames=self.settings["character_nicknames"])
         if not roster.npcs:
             raise SessionError("no_npc", "对话里没有 NPC", "the conversation has no NPC")
         mode = self._input_mode(data) or self.settings["input_mode"]
+        world = str(data.get(k.WORLD) or "default")
         async with self._lifecycle:
             self._clear_filler()
             await self._stop_ptt()
             self._playing_until = 0.0
-            conversation = await self.sessions.start(roster, context, world_id=str(data.get(k.WORLD) or "default"),
-                                                     input_mode=mode, auto_start=False)
-            if self.playback is not None:
-                conversation.on_pcm = lambda gen, index, pcm, rate: self.playback.samples(
-                    conversation, gen, index, pcm, rate, allow_start=not self._ptt_blocks_output())
-                conversation.on_cancel = lambda: self.playback.abort(conversation.id)
-                conversation.on_end(lambda _: self.playback.abort(conversation.id)
-                                    if conversation.end_reason in ("game_ended", "replaced", "shutdown", "ai_paused")
-                                    else None)
+            conversation = await self.sessions.start(roster, context, world_id=world, input_mode=mode,
+                                                     auto_start=False)
+            self._world = world
+            self._attach(conversation)
             await conversation.start()
             await self._sync_ptt(conversation)
         return {k.REPLY: k.STARTED, k.NARRATOR: self.settings["narration_mode"] == "narrator"}
 
+    async def _rebuild(self, data: dict) -> Conversation | None:
+        """The game is in a conversation the server no longer has (the server restarted, or the conversation was
+        ended on this side). A player request carries the participants and the context, so the conversation is
+        started again from them without a greeting and the player's words are answered."""
+        if not self.settings["ai_enabled"] or k.ACTORS not in data:
+            return None
+        language = self.settings["language"]
+        characters, _ = self._actors(data[k.ACTORS], language)
+        roster = Roster(characters, nicknames=self.settings["character_nicknames"])
+        if not roster.npcs or not roster.contains_player:
+            return None
+        context = Context(language=language)
+        context.update(**_lenient_context(data.get(k.CONTEXT, {}), self.db, language))
+        async with self._lifecycle:
+            if self.sessions.find() is not None:
+                return self.sessions.find()
+            conversation = await self.sessions.start(
+                roster, context, world_id=self._world_for_rebuild(),
+                input_mode=self._input_mode(data) or self.settings["input_mode"], auto_start=False)
+            self._attach(conversation)
+            await conversation.start(greet=False)
+            await self._sync_ptt(conversation)
+        log.warning(say("服务这边没有这段对话（多半是刚重启过），按游戏发来的人物和环境接着聊",
+                        "The server had no conversation for this request (probably restarted); continuing with "
+                        "the participants and context the game sent"))
+        return conversation
+
     def _update(self, conversation: Conversation, data: dict) -> None:
-        change = _context(data.get(k.CONTEXT, {}), self.db, conversation.language)
+        change = _lenient_context(data.get(k.CONTEXT, {}), self.db, conversation.language)
         game_days = change.get("game_days")
         last = conversation.context.game_days
         if last is not None and game_days is not None and game_days + 0.00001 < last:
             return
-        updated = (actors(_actor_rows(data[k.ACTORS]), self.db, conversation.language) if k.ACTORS in data else None)
+        updated = None
+        if k.ACTORS in data:
+            updated, dropped = self._actors(data[k.ACTORS], conversation.language)
+            conversation.set_characters(updated, remove_missing=dropped == 0)
         mode = self._input_mode(data)
-        if updated is not None:
-            conversation.set_characters(updated)
         if mode:
             conversation.input_mode = mode
         conversation.update_context(participants_updated=updated is not None, **change)
@@ -327,9 +439,14 @@ class MantellaCompat:
                 return _reply(k.END)
             if repeat is not None and repeat.ended:
                 return _reply(k.END)
-            conversation = self.sessions.get()
+            conversation = self.sessions.find()
+            if conversation is None:
+                log.warning(say("游戏在等一段服务这边没有的对话，让游戏把它结束", "The game polled a conversation the "
+                                "server does not have; asking the game to end it"))
+                return _reply(k.END)
             topic = int(number(data.get(k.TOPIC)) or 1)
-            extra = list_value(data.get(k.EXTRA_ACTIONS) or [], k.EXTRA_ACTIONS)
+            extra = data.get(k.EXTRA_ACTIONS) or []
+            extra = extra if isinstance(extra, list) else []
             self._update(conversation, data)
             await self._sync_ptt(conversation)
             if not conversation.roster.npcs:
@@ -381,8 +498,13 @@ class MantellaCompat:
         })
 
     async def _input(self, data: dict) -> dict:
-        conversation = self.sessions.get()
-        self._update(conversation, data)
+        conversation = self.sessions.find()
+        if conversation is None:
+            conversation = await self._rebuild(data)
+            if conversation is None:
+                return _reply(k.END)
+        else:
+            self._update(conversation, data)
         await self._sync_ptt(conversation)
         topic = int(number(data.get(k.TOPIC)) or 1)
         text = data.get(k.INPUT) or ""

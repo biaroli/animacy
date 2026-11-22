@@ -10,7 +10,7 @@
   "voice_delivery": "file_drop",
   "voice_folder": "MantellaVoice00",
   "voice_folder_column": "fallout4_voice_folder",
-  "mantella_folder": "Fallout4",
+  "import_folder": "Fallout4",
   "topic_files": {
     "1": "00001ED2_1",
     "2": "0005E7AC_1"

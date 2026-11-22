@@ -390,12 +390,14 @@ def test_end_is_idempotent(fake_llm):
 
 
 def test_idle_watchdog_ends_and_saves_once(fake_llm):
+    fake_llm.script("npc-model", f.hang_before_headers())
     memory = RecordingMemory()
-    deps = make_deps(fake_llm, memory=memory, idle_end_seconds=600)
+    deps = make_deps(fake_llm, memory=memory, idle_end_seconds=600, automatic_greeting=True)
 
     async def go():
         sessions = SessionManager(deps)
         conv = await sessions.start(roster(player(), xiaopa()), context())
+        assert conv.state.value == "npc_turn"
         deps.clock.advance(599)
         assert await sessions.check_idle() == []
         deps.clock.advance(2)
@@ -408,6 +410,25 @@ def test_idle_watchdog_ends_and_saves_once(fake_llm):
     conv, ended, again = run(go())
     assert ended == ["default"] and again == [] and conv.ended and conv.end_reason == "idle"
     assert len(memory.saved) == 1
+
+
+def test_idle_watchdog_never_ends_a_conversation_waiting_for_the_player(fake_llm):
+    """While it is the player's turn the game sends nothing until the player types or speaks. The 2026-11-22
+    playtest lost two conversations to a 600 s watchdog during such pauses."""
+    deps = make_deps(fake_llm, idle_end_seconds=600)
+
+    async def go():
+        sessions = SessionManager(deps)
+        conv = await sessions.start(roster(player(), xiaopa()), context())
+        assert conv.state.value == "player_turn"
+        deps.clock.advance(7200)
+        ended = await sessions.check_idle()
+        still_running = not conv.ended
+        await close(deps)
+        return ended, still_running
+
+    ended, still_running = run(go())
+    assert ended == [] and still_running
 
 
 def test_a_reply_with_nothing_to_say_aloud_is_asked_for_once_more(fake_llm):

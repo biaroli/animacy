@@ -3,7 +3,7 @@
 Three ways an action comes about:
 - fast command: the player's line contains a frequent command ("传送过来", "跟上", "在这等", "停手"...). The action
   goes to the game at once, before the model answers, and the model is told it already happened. In the user's
-  Mantella logs these took 3 to 20 s and about a third of teleport requests were never carried out.
+  In earlier playtest logs these took 3 to 20 s and about a third of teleport requests were never carried out.
 - tool call: the model calls a tool (OpenAI tool calling). Tool definitions do not change between turns, so
   providers that cache the prompt prefix keep hitting the cache.
 - keyword: endpoints without tool support write "跟随：" at the start of a line.
@@ -360,7 +360,7 @@ class ActionEngine:
         return [speaker] if speaker is not None else npcs[:1]
 
     def _forced(self, conv: Any, text: str) -> ActionDef | None:
-        """A player line that is nothing but an action word ("跟随", "Follow") forces that action, as in Mantella."""
+        """A player line that is nothing but an action word ("跟随", "Follow") forces that action."""
         plain = re.sub(r"[\s，。！？、,.!?;；:：~～…]+", "", text or "").lower()
         if not plain:
             return None

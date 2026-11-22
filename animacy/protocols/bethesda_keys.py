@@ -1,4 +1,5 @@
-"""Mantella v0.14 wire names used by the existing game scripts."""
+"""JSON names the installed Skyrim and Fallout 4 game scripts send and expect. They are fixed by the game
+side, so they are reproduced exactly."""
 from __future__ import annotations
 
 PREFIX = "mantella_"

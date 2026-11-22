@@ -1,9 +1,9 @@
-"""Action identifiers and argument keys understood by the Mantella game-side scripts (Skyrim / Fallout 4).
+"""Action identifiers and argument keys understood by the installed Skyrim / Fallout 4 game scripts.
 
-These are interoperability facts read from Scripts/Source/MantellaConstants.psc and the
-MantellaAdvancedAction_*.psc handlers (each reads its arguments from a dictionary with these keys). An action sent
-with an "arguments" dictionary goes to MantellaConversation_Advanced_Action_<identifier>; without one it goes to
-MantellaConversation_Action_<identifier> and acts on the speaker.
+These are interoperability facts read from the game-side Papyrus sources: the constants script and one handler
+script per action, each reading its arguments from a dictionary with these keys. An action sent with an
+"arguments" dictionary raises the game's advanced-action event for that identifier; without one it raises the
+plain action event and acts on the speaker.
 """
 from __future__ import annotations
 

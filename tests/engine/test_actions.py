@@ -1,5 +1,5 @@
 """Action engine: fast commands, the intent guard, argument checks, and every way the model may ask for an action.
-Several cases come from the user's Mantella logs (research.md)."""
+Several cases come from the user's playtest logs."""
 from __future__ import annotations
 
 import asyncio

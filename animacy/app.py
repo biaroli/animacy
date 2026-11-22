@@ -31,7 +31,7 @@ from animacy.llm.chain import ModelChain
 from animacy.llm.client import LLMClient
 from animacy.llm.errors import short_error
 from animacy.protocols.fo4vr_bridge import FileBridge
-from animacy.protocols.mantella_compat import MantellaCompat
+from animacy.protocols.bethesda_http import BethesdaClient
 from animacy.protocols.native_v1 import APIError, NativeAPI, errors as native_errors
 from animacy.ui.api import SettingsUI
 from animacy.vision import config as _vision_config
@@ -66,7 +66,7 @@ class Services:
         self._actions: dict[str, ActionEngine] = {}
         self.sessions = SessionManager(self.deps(self.profile))
         self._characters: dict[str, CharacterDB] = {}
-        self.protocols = ["mantella", "native_v1"]
+        self.protocols = ["native_v1"]
         self._closers: list[Closer] = []
         self._unsubscribe = settings.on_change(self._settings_changed)
 
@@ -173,6 +173,28 @@ async def error_middleware(request: web.Request, handler: Callable[[web.Request]
                                   "detail": redact(short_error(error, 200))}, status=500)
 
 
+def _register_game_client(app: web.Application, services: Services) -> None:
+    """The HTTP route the installed Skyrim / Fallout 4 game scripts call on port 4999, plus the Fallout 4 VR file
+    exchange. The game cannot reach Animacy without it, so it is always on."""
+    profile = services.profile
+    db = services.character_db(profile.id)
+    client = BethesdaClient(services.sessions, db, VoiceDrop(profile, services.settings),
+                            transcribe=services.listen, playback=services.voice.playback,
+                            observe=lambda conversation, text: services.observe(conversation, text, profile),
+                            ptt_factory=services.push_to_talk)
+    client.register(app)
+    services.add_closer(client.close)
+    services.protocols.insert(0, "bethesda_http")
+
+    async def start_file_exchange(_: web.Application) -> None:
+        folder = services.settings["fo4vr_bridge_folder"].strip()
+        if profile.file_bridge and folder:
+            exchange = FileBridge(Path(folder).expanduser(), client)
+            services.supervisor.start(exchange.run(), "fallout4vr")
+
+    app.on_startup.append(start_file_exchange)
+
+
 def create_app(services: Services) -> web.Application:
     @web.middleware
     async def authorize(request: web.Request, handler):
@@ -195,13 +217,7 @@ def create_app(services: Services) -> web.Application:
         return await handler(request)
 
     app = web.Application(middlewares=[error_middleware, authorize, native_errors], client_max_size=12 * 1024 * 1024)
-    profile = services.profile
-    db = services.character_db(profile.id)
-    mantle = MantellaCompat(services.sessions, db, VoiceDrop(profile, services.settings), transcribe=services.listen,
-                            observe=lambda conversation, text: services.observe(conversation, text, profile),
-                            playback=services.voice.playback, ptt_factory=services.push_to_talk)
-    mantle.register(app)
-    services.add_closer(mantle.close)
+    _register_game_client(app, services)
     NativeAPI(services).register(app)
     SettingsUI(services).register(app)
 
@@ -222,10 +238,6 @@ def create_app(services: Services) -> web.Application:
 
     async def on_startup(_: web.Application) -> None:
         services.sessions.start_watchdog()
-        bridge_folder = services.settings["fo4vr_bridge_folder"].strip()
-        if profile.file_bridge and bridge_folder:
-            bridge = FileBridge(Path(bridge_folder).expanduser(), mantle)
-            services.supervisor.start(bridge.run(), "fallout4vr")
 
     async def on_cleanup(_: web.Application) -> None:
         await services.close()

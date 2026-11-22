@@ -18,7 +18,6 @@ from animacy.core.log import say
 from animacy.core.paths import is_loopback
 from animacy.engine.characters import Character
 from animacy.engine.tts import AudioClip, SilentTTS
-from animacy.voice import windows_speech
 from animacy.voice.audio import MAX_AUDIO_BYTES, decode_clip, raw_sample_rate
 from animacy.voice.http import (
     VoiceError, VoiceHTTP, api_key, auth_headers, elevenlabs_base, endpoint, form_fields, json_path, origin, template,
@@ -261,10 +260,6 @@ class Speech:
         fmt = self.settings["tts_output_format"].strip()
         language = self.settings["tts_language_code"].strip() or language
         speed = self.settings["tts_speed"]
-
-        if service == "windows":
-            data = await windows_speech.synthesize(text, voice, language, rate, speed, self.settings["tts_timeout"])
-            return await decode_clip(data, f"pcm_{rate}", rate)
 
         if service == "elevenlabs":
             base = elevenlabs_base(slot.url)

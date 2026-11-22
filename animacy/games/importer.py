@@ -1,4 +1,5 @@
-"""Bring user-owned Mantella character tables and summaries into an Animacy data directory."""
+"""Copy a player's own character tables, conversation summaries and voice settings from an earlier setup into
+an Animacy data folder. The source folders are only read."""
 from __future__ import annotations
 
 import hashlib
@@ -33,7 +34,7 @@ class ImportCounts:
 
 
 def _game_directories(source: Path, profile: GameProfile) -> list[Path]:
-    folder = profile.mantella_folder
+    folder = profile.import_folder
     mod = source / profile.extender / "Plugins" / "MantellaSoftware"
     return list(dict.fromkeys(path.resolve() for path in (
         source / "data" / folder, source / folder, mod / "data" / folder, source,
@@ -57,7 +58,7 @@ def _summary_entries(path: Path, part: int) -> list[dict]:
     for index, paragraph in enumerate(dict.fromkeys(paragraphs)):
         digest = hashlib.sha256(paragraph.encode("utf-8")).hexdigest()[:24]
         entries.append({"text": paragraph, "header": "", "kind": "mantella_import",
-                        "conversation_id": f"mantella-{digest}", "created_at": path.stat().st_mtime,
+                        "conversation_id": f"imported-{digest}", "created_at": path.stat().st_mtime,
                         "part": part, "index": index})
     return entries
 
@@ -70,7 +71,7 @@ def _elevenlabs_settings(path: Path, settings: Settings) -> tuple[dict, int]:
         with path.open(encoding="utf-8-sig") as source:
             ini.read_file(source)
     except (ConfigError, UnicodeError) as error:
-        raise ValueError("The Mantella voice configuration is not a valid UTF-8 INI") from error
+        raise ValueError("The voice configuration is not a valid UTF-8 INI file") from error
 
     def get(section: str, suffix: str, default: str = "") -> str:
         return ini.get(section, f"custom_{section.lower()}_{suffix}", fallback=default).strip()
@@ -80,9 +81,9 @@ def _elevenlabs_settings(path: Path, settings: Settings) -> tuple[dict, int]:
     try:
         voice_map = json.loads(get("TTS", "voice_map") or "{}")
     except ValueError as error:
-        raise ValueError("Mantella's custom_tts_voice_map is not valid JSON") from error
+        raise ValueError("custom_tts_voice_map is not valid JSON") from error
     if not isinstance(voice_map, dict):
-        raise ValueError("Mantella's custom_tts_voice_map must be a JSON object")
+        raise ValueError("custom_tts_voice_map must be a JSON object")
 
     imported_keys = {name.casefold() for name in voice_map}
     merged = {k: v for k, v in settings["tts_voice_map"].items() if k.casefold() not in imported_keys}
@@ -101,12 +102,12 @@ def _elevenlabs_settings(path: Path, settings: Settings) -> tuple[dict, int]:
     return changes, len(voice_map)
 
 
-def import_mantella(sources: list[Path], destination: Path, game: str = "skyrim", *,
+def import_setup(sources: list[Path], destination: Path, game: str = "skyrim", *,
                     world: str | None = None, dry_run: bool = False,
                     register_csv: list[Path] | None = None, voice_config: Path | None = None) -> ImportCounts:
     profile = get_profile(game, destination)
-    if not profile.mantella_folder:
-        raise ValueError(f"{game!r} has no Mantella data layout")
+    if not profile.import_folder:
+        raise ValueError(f"{game!r} has no importable data layout")
     destination = destination.resolve()
     sources = [path.expanduser().resolve(strict=True) for path in sources]
     if any(not path.is_dir() for path in sources):
@@ -142,7 +143,7 @@ def import_mantella(sources: list[Path], destination: Path, game: str = "skyrim"
                 if not path.is_file() or ext not in (".json", ".csv"):
                     continue
                 target = (destination / "characters" / game /
-                          f"mantella-{order:03d}-{safe_name(path.stem)}-{scope}{ext}")
+                          f"imported-{order:03d}-{safe_name(path.stem)}-{scope}{ext}")
                 counts.overrides += _write(destination, path.read_bytes(), target, dry_run)
             base = directory / "conversations"
             for save in sorted(base.iterdir()) if base.is_dir() else []:

@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 from typing import Callable
 
 from animacy.core.log import say
+from animacy.core.secrets import redact
 from animacy.engine.conversation import Conversation
 from animacy.voice.audio import pcm_wav
 from animacy.voice.http import VoiceError
@@ -185,8 +186,9 @@ class Listener:
                     return await live.commit()
                 await live.send(pcm)
         except (VoiceError, OSError, ValueError, RuntimeError, asyncio.TimeoutError) as error:
-            log.info(say(f"实时识别失败，改用录音上传（{type(error).__name__}）",
-                         f"Live recognition failed. Uploading the recording ({type(error).__name__})."))
+            reason = redact(str(error))[:160] or type(error).__name__
+            log.warning(say(f"实时识别失败，改用录音上传（{reason}）",
+                            f"Live recognition failed; uploading the recording instead ({reason})"))
             return ""
         finally:
             if live is not None:

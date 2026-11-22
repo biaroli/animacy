@@ -1,4 +1,4 @@
-"""List the actions the Mantella game-side scripts handle and the argument keys each one reads.
+"""List the actions the installed game-side scripts handle and the argument keys each one reads.
 
 usage: python tools/psc_actions.py <Scripts/Source folder> [out.json]
 Prints one line per action: identifier, legacy/advanced handler, argument keys with their Papyrus getter type.
