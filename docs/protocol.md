@@ -19,6 +19,8 @@
 }
 ```
 
+`options.listen` 设为 `"ptt"` 时，由服务按住按键录音、识别并回答，游戏端只负责显示和播放。轮到玩家时，`next` 加上 `hold_turn=1` 会一直等到轮次变化（最多 `wait` 秒）再返回，轮询的客户端不会空转。
+
 | 路由 | 用法 |
 | --- | --- |
 | `POST /v1/sessions/{id}/input` | `{"text":"你知道这扇门吗？","request_id":"input-42"}`。也支持 Base64 编码的 `audio_wav_base64`。最近 128 个输入 ID 在该对话内去重。 |

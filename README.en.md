@@ -14,7 +14,8 @@ Animacy is a Python service that runs on your PC. The game sends who is present,
 | Skyrim SE | Played in game for one evening on 2026-11-22. Three problems came up that evening; the Stability section lists their causes and fixes, each with a regression test. Not yet replayed in game after the fixes. |
 | Skyrim VR, Fallout 4, Fallout 4 VR | Game profiles exist (subtitle length, voice file names, sample rate). Tested with simulated game requests only. |
 | Starfield and other games | Native v1 API only; no game-side client yet. |
-| Animacy's own game-side mod (esp, Papyrus scripts, SKSE plugin) | Not started. Until it exists, the game needs an installed game-side mod that sends conversation requests to port 4999 on this PC. |
+| Animacy's own Skyrim game client (SKSE plugin) | First version compiles: point the crosshair at an NPC and press `F3`; subtitles, voice played on the PC and `V` to speak all go through Animacy's own API, with no other dialogue mod needed. Not yet tested in game; voice from the NPC's position, lip sync, carrying out actions, dialogue options and spells are not done. See [clients/skyrim](clients/skyrim/README.md). |
+| Installed Skyrim / Fallout 4 dialogue mods | Animacy also accepts the requests they send to port 4999 on this PC, which works until its own game client is complete. |
 
 ## What it does
 
@@ -103,6 +104,7 @@ python -m animacy check
 | `animacy/engine` | Conversation state machine, prompts, reply parsing, actions, memory, compaction |
 | `animacy/games` | Game profiles, character tables, voice file delivery, data import |
 | `animacy/protocols` | Skyrim / Fallout 4 game route, Fallout 4 VR file exchange, native v1 API |
+| `clients/skyrim` | Animacy's own Skyrim game client (C++, CommonLibSSE-NG) |
 | `animacy/voice`, `animacy/vision` | Speech synthesis and recognition, push-to-talk, local playback, lip files, window capture |
 | `animacy/ui` | Settings page (no external URLs) |
 | `tests`, `tools` | Tests and fake services, comparison scripts |

@@ -19,6 +19,8 @@ Send a JSON object to `POST /v1/sessions`. Use eight-digit hexadecimal strings o
 }
 ```
 
+With `options.listen` set to `"ptt"`, the server records while its push-to-talk key is held, transcribes and answers; the game client only shows and plays lines. During the player's turn, `next` with `hold_turn=1` waits until the turn changes (at most `wait` seconds), so a polling client does not spin.
+
 | Route | Use |
 | --- | --- |
 | `POST /v1/sessions/{id}/input` | Submit `{"text":"Where does the road go?","request_id":"input-42"}` or `audio_wav_base64`. The session remembers the latest 128 request IDs to deduplicate inputs. |

@@ -4,3 +4,5 @@ __pycache__/
 *.pyc
 userdata/
 *.egg-info/
+.build/
+clients/skyrim/build/

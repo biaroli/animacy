@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added Animacy's own Skyrim game client, an SKSE plugin built on CommonLibSSE-NG: talk key at the crosshair NPC, subtitles, voice played on the PC, playback reports, heartbeat, optional server start. Not yet tested in game.
+- Native sessions can ask the server to listen with push-to-talk (`options.listen = "ptt"`), and a polling client can hold a poll during the player's turn (`next?hold_turn=1`) instead of spinning.
+- Settings page: navigation indicator, inline help that follows the chosen option, change markers, toasts, Ctrl+S, and a per-turn waterfall on the overview.
+
 Fixes from the 2026-11-22 Skyrim SE playtest:
 
 - An actor row without a name no longer fails the whole game request. Unreadable rows are skipped, and an incomplete actor list never removes the other NPCs. The game ends a conversation on any error reply, so requests in the middle of a conversation no longer get one: a failed poll gets an empty reply, a failed player input asks the player again, and five failures in a row end the conversation with memories saved.

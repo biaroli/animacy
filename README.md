@@ -14,7 +14,8 @@ Animacy 是一个跑在你电脑上的 Python 服务。游戏把在场人物、�
 | Skyrim SE | 2026-11-22 实机玩过一晚。那晚出了三个问题，下面「稳定性」一节列了原因和改法，都有回归测试。改完后还没有重新进游戏验证。 |
 | Skyrim VR、Fallout 4、Fallout 4 VR | 有游戏配置（字幕长度、语音文件名、采样率），只用模拟的游戏请求测过。 |
 | Starfield 和其他游戏 | 只有原生 v1 接口，还没有游戏端。 |
-| Animacy 自己的游戏端模组（esp、Papyrus 脚本、SKSE 插件） | 还没开始做。做好之前，游戏里需要一个已装好、会往本机 4999 端口发对话请求的游戏端模组。 |
+| Animacy 自己的 Skyrim 游戏端（SKSE 插件） | 第一版已经能编译：准星对准 NPC 按 `F3` 对话，字幕、电脑上播放语音、按 `V` 说话都走 Animacy 自己的接口，不需要别的对话模组。还没进游戏测过；NPC 身上出声、口型、执行动作、对话选项和法术还没做。见 [clients/skyrim](clients/skyrim/README.md)。 |
+| 已装好的 Skyrim / Fallout 4 对话模组 | Animacy 也接受它们发到本机 4999 端口的请求，自己的游戏端补齐之前可以先用这条路。 |
 
 ## 能做什么
 
@@ -103,6 +104,7 @@ python -m animacy check
 | `animacy/engine` | 对话状态机、提示词、回答解析、动作、记忆、压缩 |
 | `animacy/games` | 游戏配置、角色表、语音文件投放、数据导入 |
 | `animacy/protocols` | Skyrim / Fallout 4 游戏端路由、Fallout 4 VR 文件通道、原生 v1 接口 |
+| `clients/skyrim` | Animacy 自己的 Skyrim 游戏端（C++，CommonLibSSE-NG） |
 | `animacy/voice`、`animacy/vision` | 语音合成与识别、按键说话、本机播放、口型、窗口截图 |
 | `animacy/ui` | 设置页（不依赖任何外部网址） |
 | `tests`、`tools` | 测试和假服务、对比测试脚本 |

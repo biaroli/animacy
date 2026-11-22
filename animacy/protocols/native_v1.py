@@ -5,6 +5,7 @@ import asyncio
 import base64
 import binascii
 import json
+import logging
 import uuid
 from collections import OrderedDict
 from dataclasses import dataclass, field
@@ -26,6 +27,7 @@ if TYPE_CHECKING:
     from animacy.app import Services
 
 MAX_AUDIO = 64 * 1024 * 1024
+log = logging.getLogger("animacy.native")
 MAX_INPUT_AUDIO = 8 * 1024 * 1024
 MAX_SESSIONS = 32
 
@@ -39,6 +41,8 @@ class NativeSession:
     socket: web.WebSocketResponse | None = None
     events: asyncio.Queue = field(default_factory=lambda: asyncio.Queue(maxsize=256))
     inputs: OrderedDict[str, None] = field(default_factory=OrderedDict)
+    listener: Any = None
+    listener_task: asyncio.Task | None = None
 
     def push(self, event: dict) -> bool:
         if self.socket is not None and not self.socket.closed:
@@ -150,7 +154,47 @@ class NativeAPI:
                     "audio_base64": base64.b64encode(pcm).decode("ascii"),
                 })
             await conversation.start()
+            if str(options.get("listen") or "").lower() == "ptt":
+                self._listen(session)
         return web.json_response({"session_id": ident, "state": conversation.state.value}, status=201)
+
+    def _listen(self, session: NativeSession) -> None:
+        """Server-side push-to-talk for a native session: the server watches the key while the game window is in
+        front, records the microphone, transcribes, and answers. The game client only shows and plays lines."""
+        if self.services.settings["stt_service"] == "none":
+            log.warning(say("原生对话要求按键说话，但没有设置语音识别服务", "A native session asked for push-to-talk, "
+                            "but no speech recognition service is set"))
+            return
+        conversation = session.conversation
+        conversation.input_mode = "ptt"
+        session.listener = self.services.push_to_talk(conversation)
+        session.listener_task = asyncio.create_task(self._feed_speech(session))
+        conversation.on_end(lambda _: asyncio.ensure_future(self._stop_listening(session)))
+
+    async def _feed_speech(self, session: NativeSession) -> None:
+        monitor, conversation = session.listener, session.conversation
+        while not conversation.ended and not monitor.task.done():
+            await monitor.wait(1.0)
+            batch = monitor.take()
+            if not batch:
+                continue
+            text = "\n".join(piece.text for piece in batch)
+            conversation.voice_recognized(batch[-1].released, max(piece.recognized for piece in batch), len(batch))
+            try:
+                await conversation.player_input(text)
+            except Exception:
+                log.exception("native push-to-talk input failed")
+            finally:
+                monitor.resume_after_handoff()
+
+    async def _stop_listening(self, session: NativeSession) -> None:
+        task, session.listener_task = session.listener_task, None
+        monitor, session.listener = session.listener, None
+        if task is not None:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+        if monitor is not None:
+            await monitor.close()
 
     async def status(self, request: web.Request) -> web.Response:
         conversation = self._session(request).conversation
@@ -297,6 +341,14 @@ class NativeAPI:
             return web.json_response(self._line(session, pending))
         wait = number(request.query.get("wait"))
         wait = 20 if wait is None else min(max(wait, 0), 60)
+        conversation = session.conversation
+        if flag(request.query.get("hold_turn")) and conversation.state is State.PLAYER_TURN:
+            # A polling game client: while it is the player's turn, hold the request until the turn changes
+            # instead of answering player_turn at once, so the client does not spin.
+            try:
+                await asyncio.wait_for(conversation.wait_state_change(State.PLAYER_TURN), wait)
+            except asyncio.TimeoutError:
+                return web.json_response({"type": "player_turn", "error": None})
         return web.json_response(await self._next(session, wait))
 
     async def stream(self, request: web.Request) -> web.WebSocketResponse:

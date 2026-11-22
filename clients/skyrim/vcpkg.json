@@ -1,0 +1,14 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "animacy-skyrim",
+  "version-semver": "0.1.0",
+  "description": "Animacy game client for Skyrim SE / AE / VR (SKSE plugin).",
+  "supports": "windows & x64",
+  "dependencies": [
+    "commonlibsse-ng",
+    "directxtk",
+    "nlohmann-json",
+    "spdlog"
+  ],
+  "builtin-baseline": "15e5f3820f0370f1ba7150853762cec0688cd396"
+}
