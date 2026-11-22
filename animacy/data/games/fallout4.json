@@ -1,0 +1,40 @@
+{
+  "id": "fallout4",
+  "name": "Fallout 4",
+  "name_zh": "辐射4",
+  "family": "fallout4",
+  "extender": "F4SE",
+  "vr": false,
+  "text_limit": 448,
+  "text_limit_unit": "bytes",
+  "voice_delivery": "file_drop",
+  "voice_folder": "MantellaVoice00",
+  "voice_folder_column": "fallout4_voice_folder",
+  "mantella_folder": "Fallout4",
+  "topic_files": {
+    "1": "00001ED2_1",
+    "2": "0005E7AC_1"
+  },
+  "sample_rate": 22050,
+  "lip": true,
+  "fuz": true,
+  "file_bridge": false,
+  "actions": "bethesda",
+  "default_player_voice": "MaleBoston",
+  "window_title": "Fallout4",
+  "world": {
+    "zh": "故事发生在2287年的联邦，也就是核战两百年后波士顿一带的废土。",
+    "en": "The story takes place in 2287 in the Commonwealth, the wasteland around Boston two centuries after the nuclear war."
+  },
+  "weather_texts": {
+    "zh": ["天气晴朗。", "天上阴云密布。", "正下着雨。", "正下着雪。"],
+    "en": ["The sky is clear.", "Clouds cover the sky.", "Rain is falling.", "Snow is falling."]
+  },
+  "race_names": {
+    "human": {"zh": "人类", "en": "human"},
+    "ghoul": {"zh": "尸鬼", "en": "ghoul"},
+    "supermutant": {"zh": "超级变种人", "en": "super mutant"},
+    "synthgen1": {"zh": "一代合成人", "en": "first-generation synth"},
+    "synthgen2": {"zh": "二代合成人", "en": "second-generation synth"}
+  }
+}

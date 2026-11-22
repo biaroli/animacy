@@ -1,0 +1,8 @@
+{
+  "id": "skyrimvr",
+  "extends": "skyrim",
+  "name": "Skyrim VR",
+  "name_zh": "上古卷轴5：天际 VR",
+  "vr": true,
+  "window_title": "Skyrim VR"
+}

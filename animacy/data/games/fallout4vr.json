@@ -1,0 +1,9 @@
+{
+  "id": "fallout4vr",
+  "extends": "fallout4",
+  "name": "Fallout 4 VR",
+  "name_zh": "辐射4 VR",
+  "vr": true,
+  "file_bridge": true,
+  "window_title": "Fallout4VR"
+}

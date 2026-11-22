@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "animacy"
+version = "0.1.0"
+description = "Service framework for AI NPCs in open-world games: conversation, actions, memory, voice."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["aiohttp>=3.8"]
+
+[project.optional-dependencies]
+audio = ["numpy", "sounddevice"]
+
+[project.scripts]
+animacy = "animacy.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["animacy*"]
+
+[tool.setuptools.package-data]
+animacy = ["data/**/*.json", "ui/static/*", "voice/windows_speech.ps1"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+markers = [
+    "requires_audio: needs a real microphone or speakers",
+    "requires_exe: runs an external program such as Mantella.exe or FaceFXWrapper.exe",
+    "requires_network: talks to a real service on the internet",
+]
+filterwarnings = [
+    "ignore::DeprecationWarning:aiohttp.*",
+]

@@ -1,0 +1,45 @@
+{
+  "id": "skyrim",
+  "name": "Skyrim Special Edition",
+  "name_zh": "上古卷轴5：天际 特别版",
+  "family": "skyrim",
+  "extender": "SKSE",
+  "vr": false,
+  "text_limit": 500,
+  "text_limit_unit": "chars",
+  "voice_delivery": "file_drop",
+  "voice_folder": "MantellaVoice00",
+  "voice_folder_column": "skyrim_voice_folder",
+  "mantella_folder": "Skyrim",
+  "topic_files": {
+    "1": "MantellaDi_MantellaDialogu_00001D8B_1",
+    "2": "MantellaDi_MantellaDialogu_0018B644_1"
+  },
+  "sample_rate": 22050,
+  "lip": true,
+  "fuz": false,
+  "file_bridge": false,
+  "actions": "bethesda",
+  "default_player_voice": "MaleEvenToned",
+  "window_title": "Skyrim Special Edition",
+  "world": {
+    "zh": "故事发生在第四纪201年的天际省，泰姆瑞尔北部一片寒冷多山的土地。",
+    "en": "The story takes place in 4E 201 in Skyrim, the cold, mountainous northern province of Tamriel."
+  },
+  "weather_texts": {
+    "zh": ["天气晴好。", "天色阴沉，云层很厚。", "正下着雨。", "正下着雪。"],
+    "en": ["The weather is fair.", "The sky is overcast.", "Rain is falling.", "Snow is falling."]
+  },
+  "race_names": {
+    "nord": {"zh": "诺德人", "en": "Nord"},
+    "imperial": {"zh": "帝国人", "en": "Imperial"},
+    "breton": {"zh": "布莱顿人", "en": "Breton"},
+    "redguard": {"zh": "红卫人", "en": "Redguard"},
+    "highelf": {"zh": "高精灵", "en": "High Elf"},
+    "woodelf": {"zh": "木精灵", "en": "Wood Elf"},
+    "darkelf": {"zh": "暗精灵", "en": "Dark Elf"},
+    "orc": {"zh": "兽人", "en": "Orc"},
+    "argonian": {"zh": "亚龙人", "en": "Argonian"},
+    "khajiit": {"zh": "虎人", "en": "Khajiit"}
+  }
+}

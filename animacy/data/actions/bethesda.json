@@ -1,0 +1,1039 @@
+{
+ "games": [
+  "skyrim",
+  "skyrimvr",
+  "fallout4",
+  "fallout4vr"
+ ],
+ "actions": [
+  {
+   "identifier": "mantella_npc_follow",
+   "tool_name": "follow_player",
+   "label_zh": "跟随",
+   "label_en": "Follow",
+   "description": "Start following the player.",
+   "keywords": {
+    "zh": [
+     "跟随"
+    ],
+    "en": [
+     "Follow"
+    ]
+   },
+   "parameters": {
+    "source": {
+     "type": "names",
+     "scope": "conversation"
+    }
+   },
+   "games": [
+    "skyrim",
+    "skyrimvr",
+    "fallout4",
+    "fallout4vr"
+   ],
+   "modes": [
+    "single",
+    "multi"
+   ],
+   "group": "follow_state",
+   "request_patterns": {
+    "zh": [
+     "跟上",
+     "跟着我",
+     "跟我来",
+     "跟我走",
+     "一起走",
+     "带上你",
+     "陪我"
+    ],
+    "en": [
+     "follow me",
+     "come with me",
+     "come along",
+     "join me",
+     "let's go"
+    ]
+   },
+   "enabled": true,
+   "fast": {
+    "zh": [
+     "跟上",
+     "跟着我",
+     "跟我来",
+     "跟我走",
+     "跟过来"
+    ],
+    "en": [
+     "follow me",
+     "come with me",
+     "keep up"
+    ]
+   },
+   "done_zh": "跟上{player}",
+   "done_en": "started following {player}"
+  },
+  {
+   "identifier": "mantella_npc_unfollow",
+   "tool_name": "stop_following",
+   "label_zh": "不再跟随",
+   "label_en": "Stop following",
+   "description": "Stop following the player. Only when the player asks for it.",
+   "keywords": {
+    "zh": [
+     "离队"
+    ],
+    "en": [
+     "Unfollow"
+    ]
+   },
+   "parameters": {
+    "source": {
+     "type": "names",
+     "scope": "conversation"
+    }
+   },
+   "games": [
+    "skyrim",
+    "skyrimvr",
+    "fallout4",
+    "fallout4vr"
+   ],
+   "modes": [
+    "single",
+    "multi"
+   ],
+   "group": "follow_state",
+   "needs_player_request": true,
+   "request_patterns": {
+    "zh": [
+     "别跟",
+     "不用跟",
+     "不要跟",
+     "别再跟",
+     "不用陪",
+     "你走吧",
+     "回家吧",
+     "回去吧",
+     "分开走",
+     "解散",
+     "离开队伍",
+     "自由行动"
+    ],
+    "en": [
+     "stop following",
+     "don't follow",
+     "go home",
+     "leave me",
+     "part ways",
+     "you can go",
+     "dismiss"
+    ]
+   },
+   "enabled": true,
+   "fast": {
+    "zh": [
+     "别跟了",
+     "别跟着我",
+     "不用跟",
+     "不要跟",
+     "别再跟",
+     "回家吧",
+     "自由行动",
+     "解散"
+    ],
+    "en": [
+     "stop following",
+     "don't follow me",
+     "go home",
+     "you're dismissed"
+    ]
+   },
+   "done_zh": "不再跟着{player}",
+   "done_en": "stopped following {player}"
+  },
+  {
+   "identifier": "mantella_npc_wait",
+   "tool_name": "wait_here",
+   "label_zh": "原地等待",
+   "label_en": "Wait here",
+   "description": "Wait at the current spot. Only when the player asks for it.",
+   "keywords": {
+    "zh": [
+     "等待"
+    ],
+    "en": [
+     "Wait"
+    ]
+   },
+   "parameters": {
+    "source": {
+     "type": "names",
+     "scope": "conversation"
+    }
+   },
+   "games": [
+    "skyrim",
+    "skyrimvr",
+    "fallout4",
+    "fallout4vr"
+   ],
+   "modes": [
+    "single",
+    "multi"
+   ],
+   "group": "follow_state",
+   "needs_player_request": true,
+   "request_patterns": {
+    "zh": [
+     "等一下",
+     "等等我",
+     "在这等",
+     "在这里等",
+     "在这儿等",
+     "原地等",
+     "等着",
+     "别动",
+     "待在这",
+     "留在这",
+     "守在这",
+     "等我回来",
+     "看家",
+     "留下",
+     "别走"
+    ],
+    "en": [
+     "wait here",
+     "wait for me",
+     "stay here",
+     "stay put",
+     "hold position",
+     "don't move",
+     "wait"
+    ]
+   },
+   "enabled": true,
+   "fast": {
+    "zh": [
+     "在这等",
+     "在这里等",
+     "在这儿等",
+     "原地等",
+     "看家",
+     "留在这",
+     "待在这",
+     "守在这",
+     "等我回来"
+    ],
+    "en": [
+     "wait here",
+     "stay here",
+     "stay put",
+     "hold position",
+     "wait for me here"
+    ]
+   },
+   "done_zh": "留在原地等{player}",
+   "done_en": "stayed put to wait for {player}"
+  },
+  {
+   "identifier": "mantella_npc_moveto",
+   "tool_name": "walk_to",
+   "label_zh": "走到某人身边",
+   "label_en": "Walk to someone",
+   "description": "Walk over to a person who is nearby (the player when no one else is named).",
+   "parameters": {
+    "source": {
+     "type": "names",
+     "scope": "conversation"
+    },
+    "target": {
+     "type": "name",
+     "scope": "nearby",
+     "required": true,
+     "default": "player"
+    }
+   },
+   "games": [
+    "skyrim",
+    "skyrimvr",
+    "fallout4",
+    "fallout4vr"
+   ],
+   "modes": [
+    "single",
+    "multi"
+   ],
+   "enabled": true,
+   "fast": {
+    "zh": [
+     "快过来",
+     "过来",
+     "到我这",
+     "来我这",
+     "靠过来",
+     "回来"
+    ],
+    "en": [
+     "come here",
+     "over here",
+     "get over here",
+     "come back"
+    ]
+   },
+   "done_zh": "朝{player}走过来",
+   "done_en": "came over to {player}"
+  },
+  {
+   "identifier": "mantella_npc_offended",
+   "tool_name": "attack",
+   "label_zh": "动手攻击",
+   "label_en": "Attack",
+   "description": "Attack someone because of a serious insult, threat or betrayal.",
+   "keywords": {
+    "zh": [
+     "攻击"
+    ],
+    "en": [
+     "Attack"
+    ]
+   },
+   "parameters": {
+    "source": {
+     "type": "names",
+     "scope": "conversation"
+    },
+    "target": {
+     "type": "name",
+     "scope": "nearby",
+     "required": true,
+     "default": "player"
+    }
+   },
+   "games": [
+    "skyrim",
+    "skyrimvr",
+    "fallout4",
+    "fallout4vr"
+   ],
+   "modes": [
+    "single",
+    "multi"
+   ],
+   "enabled": true
+  },
+  {
+   "identifier": "mantella_npc_forgiven",
+   "tool_name": "stand_down",
+   "label_zh": "停手原谅",
+   "label_en": "Stand down",
+   "description": "Stop fighting and forgive.",
+   "keywords": {
+    "zh": [
+     "原谅"
+    ],
+    "en": [
+     "Forgive"
+    ]
+   },
+   "parameters": {
+    "source": {
+     "type": "names",
+     "scope": "conversation"
+    }
+   },
+   "games": [
+    "skyrim",
+    "skyrimvr",
+    "fallout4",
+    "fallout4vr"
+   ],
+   "modes": [
+    "single",
+    "multi"
+   ],
+   "enabled": true,
+   "fast": {
+    "zh": [
+     "停手",
+     "别打了",
+     "住手",
+     "不要打了",
+     "快停下"
+    ],
+    "en": [
+     "stop fighting",
+     "stand down",
+     "hold your fire",
+     "stop it"
+    ]
+   },
+   "done_zh": "停手",
+   "done_en": "stood down"
+  },
+  {
+   "identifier": "mantella_npc_brawl",
+   "tool_name": "start_brawl",
+   "label_zh": "徒手打一架",
+   "label_en": "Brawl",
+   "description": "Fight the player with fists, not to kill.",
+   "parameters": {
+    "source": {
+     "type": "names",
+     "scope": "conversation"
+    }
+   },
+   "games": [
+    "skyrim",
+    "skyrimvr"
+   ],
+   "modes": [
+    "single",
+    "multi"
+   ],
+   "enabled": false
+  },
+  {
+   "identifier": "mantella_npc_flee",
+   "tool_name": "flee",
+   "label_zh": "逃跑",
+   "label_en": "Flee",
+   "description": "Run away from someone dangerous.",
+   "parameters": {
+    "source": {
+     "type": "names",
+     "scope": "conversation"
+    },
+    "target": {
+     "type": "name",
+     "scope": "nearby",
+     "required": true,
+     "default": "player"
+    }
+   },
+   "games": [
+    "skyrim",
+    "skyrimvr"
+   ],
+   "modes": [
+    "single",
+    "multi"
+   ],
+   "enabled": true
+  },
+  {
+   "identifier": "mantella_npc_inventory",
+   "tool_name": "open_inventory",
+   "label_zh": "交换物品",
+   "label_en": "Exchange items",
+   "description": "Open your inventory so the player can give or take items. Only when the player wants to exchange items.",
+   "keywords": {
+    "zh": [
+     "物品"
+    ],
+    "en": [
+     "Inventory"
+    ]
+   },
+   "parameters": {
+    "source": {
+     "type": "name",
+     "scope": "conversation_npcs"
+    }
+   },
+   "games": [
+    "skyrim",
+    "skyrimvr",
+    "fallout4",
+    "fallout4vr"
+   ],
+   "modes": [
+    "single",
+    "multi"
+   ],
+   "needs_player_request": true,
+   "requires_response": true,
+   "request_patterns": {
+    "zh": [
+     "给你",
+     "拿着",
+     "收下",
+     "帮我拿",
+     "帮我背",
+     "你带了什么",
+     "你身上有什么",
+     "给我看看",
+     "交换",
+     "换装备",
+     "穿上",
+     "装备上"
+    ],
+    "en": [
+     "take this",
+     "hold this",
+     "carry this",
+     "give you",
+     "what do you have",
+     "show me what",
+     "trade items",
+     "exchange",
+     "equip"
+    ]
+   },
+   "enabled": true,
+   "fast": {
+    "zh": [
+     "背包给我看",
+     "看看你的背包",
+     "打开背包",
+     "帮我背",
+     "帮我拿着",
+     "给你拿着"
+    ],
+    "en": [
+     "show me your bag",
+     "open your inventory",
+     "carry this for me",
+     "hold this for me"
+    ]
+   },
+   "done_zh": "打开了背包",
+   "done_en": "opened the inventory"
+  },
+  {
+   "identifier": "mantella_npc_barter",
+   "tool_name": "open_shop",
+   "label_zh": "买卖",
+   "label_en": "Trade",
+   "description": "Show your wares for buying and selling. Only when the player wants to trade.",
+   "keywords": {
+    "zh": [
+     "买卖"
+    ],
+    "en": [
+     "Barter"
+    ]
+   },
+   "parameters": {
+    "source": {
+     "type": "name",
+     "scope": "conversation_npcs"
+    }
+   },
+   "games": [
+    "skyrim",
+    "skyrimvr"
+   ],
+   "modes": [
+    "single",
+    "multi"
+   ],
+   "needs_player_request": true,
+   "request_patterns": {
+    "zh": [
+     "买",
+     "卖",
+     "交易",
+     "生意",
+     "货",
+     "价钱",
+     "多少钱"
+    ],
+    "en": [
+     "buy",
+     "sell",
+     "trade",
+     "barter",
+     "wares",
+     "shop",
+     "price"
+    ]
+   },
+   "enabled": true
+  },
+  {
+   "identifier": "mantella_npc_travelto",
+   "tool_name": "travel_to",
+   "label_zh": "动身去某地",
+   "label_en": "Travel somewhere",
+   "description": "Travel to a named place. Only when the player asks you to go there.",
+   "parameters": {
+    "source": {
+     "type": "names",
+     "scope": "conversation"
+    },
+    "location": {
+     "type": "text",
+     "required": true
+    },
+    "leave_now": {
+     "type": "bool",
+     "default": true
+    }
+   },
+   "games": [
+    "skyrim",
+    "skyrimvr"
+   ],
+   "modes": [
+    "single",
+    "multi"
+   ],
+   "needs_player_request": true,
+   "request_patterns": {
+    "zh": [
+     "去",
+     "回到",
+     "到那",
+     "先走",
+     "赶去",
+     "在那等"
+    ],
+    "en": [
+     "go to",
+     "head to",
+     "travel to",
+     "meet me at",
+     "go back to",
+     "wait for me at"
+    ]
+   },
+   "enabled": true
+  },
+  {
+   "identifier": "mantella_npc_leadto",
+   "tool_name": "lead_the_way",
+   "label_zh": "带路",
+   "label_en": "Lead the way",
+   "description": "Walk ahead and lead someone to a named place. Only when asked to show the way.",
+   "parameters": {
+    "source": {
+     "type": "name",
+     "scope": "conversation_npcs"
+    },
+    "target": {
+     "type": "name",
+     "scope": "conversation",
+     "default": "player"
+    },
+    "location": {
+     "type": "text",
+     "required": true
+    }
+   },
+   "games": [
+    "skyrim",
+    "skyrimvr"
+   ],
+   "modes": [
+    "single",
+    "multi"
+   ],
+   "needs_player_request": true,
+   "request_patterns": {
+    "zh": [
+     "带我去",
+     "领我去",
+     "带路",
+     "带我们去",
+     "怎么走"
+    ],
+    "en": [
+     "take me to",
+     "lead me",
+     "lead the way",
+     "show me the way",
+     "guide me"
+    ]
+   },
+   "enabled": true
+  },
+  {
+   "identifier": "mantella_npc_canceltravel",
+   "tool_name": "stop_travelling",
+   "label_zh": "停下不走了",
+   "label_en": "Stop travelling",
+   "description": "Stop the trip you are on.",
+   "parameters": {},
+   "games": [
+    "skyrim",
+    "skyrimvr"
+   ],
+   "modes": [
+    "single",
+    "multi"
+   ],
+   "legacy": true,
+   "needs_player_request": true,
+   "request_patterns": {
+    "zh": [
+     "停下",
+     "别走了",
+     "不去了",
+     "回来",
+     "取消"
+    ],
+    "en": [
+     "stop",
+     "don't go",
+     "come back",
+     "cancel"
+    ]
+   },
+   "enabled": true
+  },
+  {
+   "identifier": "mantella_npc_teleport",
+   "tool_name": "teleport_to",
+   "label_zh": "瞬间传送",
+   "label_en": "Teleport",
+   "description": "Appear next to someone at once. Only when the player asks for teleporting.",
+   "parameters": {
+    "source": {
+     "type": "names",
+     "scope": "conversation"
+    },
+    "target": {
+     "type": "name",
+     "scope": "nearby",
+     "required": true,
+     "default": "player"
+    }
+   },
+   "games": [
+    "skyrim",
+    "skyrimvr"
+   ],
+   "modes": [
+    "single",
+    "multi"
+   ],
+   "needs_player_request": true,
+   "request_patterns": {
+    "zh": [
+     "传送",
+     "传过来",
+     "瞬移",
+     "闪现",
+     "掉队"
+    ],
+    "en": [
+     "teleport",
+     "warp",
+     "blink",
+     "keep up"
+    ]
+   },
+   "enabled": true,
+   "fast": {
+    "zh": [
+     "传送过来",
+     "传过来",
+     "传送到我",
+     "瞬移过来",
+     "闪现过来",
+     "都传送",
+     "快传送",
+     "传送一下"
+    ],
+    "en": [
+     "teleport to me",
+     "teleport over",
+     "warp to me"
+    ]
+   },
+   "done_zh": "传送到{player}身边",
+   "done_en": "teleported to {player}"
+  },
+  {
+   "identifier": "mantella_npc_loot",
+   "tool_name": "loot_items",
+   "label_zh": "搜刮物品",
+   "label_en": "Loot",
+   "description": "Pick up the useful items lying around.",
+   "parameters": {
+    "source": {
+     "type": "names",
+     "scope": "conversation"
+    }
+   },
+   "games": [
+    "skyrim",
+    "skyrimvr"
+   ],
+   "modes": [
+    "single",
+    "multi"
+   ],
+   "needs_player_request": true,
+   "request_patterns": {
+    "zh": [
+     "捡",
+     "搜刮",
+     "拿走",
+     "搜一下",
+     "收拾"
+    ],
+    "en": [
+     "loot",
+     "pick up",
+     "grab",
+     "collect the",
+     "search the"
+    ]
+   },
+   "enabled": true
+  },
+  {
+   "identifier": "mantella_npc_collectingredients",
+   "tool_name": "gather_ingredients",
+   "label_zh": "采集材料",
+   "label_en": "Gather ingredients",
+   "description": "Gather alchemy ingredients nearby.",
+   "parameters": {
+    "source": {
+     "type": "names",
+     "scope": "conversation"
+    }
+   },
+   "games": [
+    "skyrim",
+    "skyrimvr"
+   ],
+   "modes": [
+    "single",
+    "multi"
+   ],
+   "needs_player_request": true,
+   "request_patterns": {
+    "zh": [
+     "采",
+     "摘",
+     "材料",
+     "草药"
+    ],
+    "en": [
+     "ingredient",
+     "herb",
+     "gather",
+     "pick flowers"
+    ]
+   },
+   "enabled": true
+  },
+  {
+   "identifier": "mantella_npc_castspell",
+   "tool_name": "cast_spell",
+   "label_zh": "施法",
+   "label_en": "Cast a spell",
+   "description": "Cast one of your own spells on someone. Use a spell name from your known spells.",
+   "parameters": {
+    "source": {
+     "type": "name",
+     "scope": "conversation_npcs"
+    },
+    "target": {
+     "type": "name",
+     "scope": "nearby",
+     "required": true,
+     "default": "player"
+    },
+    "spellName": {
+     "type": "text",
+     "required": true
+    }
+   },
+   "games": [
+    "skyrim",
+    "skyrimvr"
+   ],
+   "modes": [
+    "single",
+    "multi"
+   ],
+   "allow_repeat": true,
+   "enabled": true
+  },
+  {
+   "identifier": "mantella_npc_givedirections",
+   "tool_name": "point_the_way",
+   "label_zh": "指路",
+   "label_en": "Give directions",
+   "description": "Mark a named place on the player's map.",
+   "parameters": {
+    "location": {
+     "type": "text",
+     "required": true
+    }
+   },
+   "games": [
+    "skyrim",
+    "skyrimvr"
+   ],
+   "modes": [
+    "single",
+    "multi"
+   ],
+   "requires_response": true,
+   "enabled": true
+  },
+  {
+   "identifier": "mantella_npc_addtoconversation",
+   "tool_name": "invite_to_talk",
+   "label_zh": "拉人进对话",
+   "label_en": "Bring someone into the talk",
+   "description": "Bring a nearby person the player just named into this conversation.",
+   "parameters": {
+    "source": {
+     "type": "names",
+     "scope": "named_nearby"
+    }
+   },
+   "games": [
+    "skyrim",
+    "skyrimvr",
+    "fallout4",
+    "fallout4vr"
+   ],
+   "modes": [
+    "single",
+    "multi"
+   ],
+   "enabled": true
+  },
+  {
+   "identifier": "mantella_npc_shareconversation",
+   "tool_name": "tell_someone",
+   "label_zh": "转告别人",
+   "label_en": "Tell someone else",
+   "description": "Pass on what was said here to a nearby person, who will remember it.",
+   "parameters": {
+    "source": {
+     "type": "name",
+     "scope": "conversation_npcs"
+    },
+    "recipient": {
+     "type": "name",
+     "scope": "nearby_only",
+     "required": true
+    }
+   },
+   "games": [
+    "skyrim",
+    "skyrimvr"
+   ],
+   "modes": [
+    "single",
+    "multi"
+   ],
+   "requires_response": true,
+   "transform": "share",
+   "enabled": true
+  },
+  {
+   "identifier": "mantella_npc_reportcrime",
+   "tool_name": "add_bounty",
+   "label_zh": "记下赏金",
+   "label_en": "Add a bounty",
+   "description": "As a guard, put a bounty on the player for a crime they confessed or you saw.",
+   "parameters": {
+    "crime_gold": {
+     "type": "int",
+     "required": true
+    }
+   },
+   "games": [
+    "skyrim",
+    "skyrimvr"
+   ],
+   "modes": [
+    "single",
+    "multi"
+   ],
+   "requires_response": true,
+   "enabled": false
+  },
+  {
+   "identifier": "mantella_npc_absolvecrime",
+   "tool_name": "clear_bounty",
+   "label_zh": "免掉赏金",
+   "label_en": "Clear a bounty",
+   "description": "As a guard, take gold from the player to clear their bounty.",
+   "parameters": {
+    "crime_gold": {
+     "type": "int",
+     "required": true
+    }
+   },
+   "games": [
+    "skyrim",
+    "skyrimvr"
+   ],
+   "modes": [
+    "single",
+    "multi"
+   ],
+   "requires_response": true,
+   "enabled": false
+  },
+  {
+   "identifier": "mantella_npc_emote",
+   "tool_name": "gesture",
+   "label_zh": "做个动作",
+   "label_en": "Gesture",
+   "description": "Make a body gesture that fits what you say.",
+   "parameters": {
+    "source": {
+     "type": "names",
+     "scope": "conversation"
+    },
+    "emote": {
+     "type": "emote",
+     "required": true
+    }
+   },
+   "games": [
+    "skyrim",
+    "skyrimvr"
+   ],
+   "modes": [
+    "single",
+    "multi",
+    "radiant"
+   ],
+   "allow_repeat": true,
+   "enabled": true,
+   "allow_without_player": true
+  },
+  {
+   "identifier": "end_conversation",
+   "tool_name": "end_conversation",
+   "handled_by": "server",
+   "label_zh": "结束对话",
+   "label_en": "End the conversation",
+   "description": "End the conversation when it has naturally run its course.",
+   "keywords": {
+    "zh": [
+     "结束对话"
+    ],
+    "en": [
+     "EndConversation"
+    ]
+   },
+   "parameters": {},
+   "games": [
+    "skyrim",
+    "skyrimvr",
+    "fallout4",
+    "fallout4vr",
+    "starfield",
+    "generic"
+   ],
+   "modes": [
+    "radiant"
+   ],
+   "enabled": true,
+   "allow_without_player": true
+  }
+ ]
+}

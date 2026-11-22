@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Animacy</title>
+  <link rel="icon" href="/ui/static/logo.png">
+  <link rel="stylesheet" href="/ui/static/app.css">
+  <script src="/ui/static/app.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="#overview">
+      <img src="/ui/static/logo.png" alt="" width="38" height="38">
+      <span>Animacy</span>
+    </a>
+    <nav id="navigation" aria-label="Settings"></nav>
+    <div class="connection"><span class="connection-indicator" aria-hidden="true"></span><span id="connection"></span></div>
+  </aside>
+  <div class="workspace">
+    <header class="topbar">
+      <div class="search">
+        <input id="search" type="search" placeholder="搜索设置" aria-label="搜索设置" autocomplete="off">
+        <kbd aria-hidden="true">/</kbd>
+      </div>
+      <div class="toolbar">
+        <label class="control">
+          <input type="checkbox" role="switch" class="switch" id="ai-enabled">
+          <span id="ai-label">AI</span>
+        </label>
+        <button id="theme" type="button"></button>
+        <button id="lang" type="button">English</button>
+      </div>
+    </header>
+    <main id="content">
+      <header class="page-header">
+        <h1 id="heading">Animacy</h1>
+        <p id="description"></p>
+      </header>
+      <div id="overview"></div>
+      <form id="fields" hidden></form>
+      <div id="tool-panel"></div>
+      <div id="action-panel"></div>
+      <div id="library"></div>
+      <p role="status" id="message"></p>
+    </main>
+    <div id="save-bar" class="save-bar" hidden>
+      <span id="pending"></span>
+      <button id="discard" type="button"></button>
+      <button id="save" type="button" class="primary"></button>
+    </div>
+  </div>
+</body>
+</html>

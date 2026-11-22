@@ -1,0 +1,29 @@
+{
+  "id": "starfield",
+  "name": "Starfield",
+  "name_zh": "星空",
+  "family": "starfield",
+  "extender": "SFSE",
+  "vr": false,
+  "text_limit": 0,
+  "text_limit_unit": "chars",
+  "voice_delivery": "return_audio",
+  "voice_folder": "",
+  "topic_files": {},
+  "sample_rate": 24000,
+  "lip": false,
+  "fuz": false,
+  "file_bridge": false,
+  "actions": "",
+  "default_player_voice": "",
+  "window_title": "Starfield",
+  "world": {
+    "zh": "故事发生在2330年的定居星系，人类已经在许多星球上建起了城市和殖民地。",
+    "en": "The story takes place in 2330 in the Settled Systems, where people have built cities and colonies on many worlds."
+  },
+  "weather_texts": {
+    "zh": ["天气晴好。", "天色阴沉。", "正下着雨。", "正下着雪。"],
+    "en": ["The weather is fair.", "The sky is overcast.", "Rain is falling.", "Snow is falling."]
+  },
+  "race_names": {}
+}

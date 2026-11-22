@@ -1,0 +1,29 @@
+{
+  "id": "generic",
+  "name": "Other game",
+  "name_zh": "其他游戏",
+  "family": "generic",
+  "extender": "",
+  "vr": false,
+  "text_limit": 0,
+  "text_limit_unit": "chars",
+  "voice_delivery": "return_audio",
+  "voice_folder": "",
+  "topic_files": {},
+  "sample_rate": 24000,
+  "lip": false,
+  "fuz": false,
+  "file_bridge": false,
+  "actions": "",
+  "default_player_voice": "",
+  "window_title": "",
+  "world": {
+    "zh": "故事发生在玩家正在玩的这个游戏世界里。",
+    "en": "The story takes place in the world of the game the player is playing."
+  },
+  "weather_texts": {
+    "zh": ["天气晴好。", "天色阴沉。", "正下着雨。", "正下着雪。"],
+    "en": ["The weather is fair.", "The sky is overcast.", "Rain is falling.", "Snow is falling."]
+  },
+  "race_names": {}
+}

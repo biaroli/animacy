@@ -1,0 +1,6 @@
+.tmp/
+.lab/
+__pycache__/
+*.pyc
+userdata/
+*.egg-info/
