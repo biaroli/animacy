@@ -6,8 +6,8 @@
 <p align="center">
   <a href="#安装"><strong>安装</strong></a> ·
   <a href="#游戏里的对话">游戏里的对话</a> ·
-  <a href="#模型与音色">模型与音色</a> ·
-  <a href="#常见问题">常见问题</a> ·
+  <a href="docs/features.md">功能手册</a> ·
+  <a href="docs/features.md#排查问题">排查问题</a> ·
   <a href="README.en.md" lang="en">English</a>
 </p>
 
@@ -15,18 +15,19 @@
 
 <p align="center">
   <a href="docs/screenshots/animacy-console.png"><img src="docs/screenshots/animacy-console.png" alt="Animacy 运行概览，显示四轮演示对话的模型、语音合成和交付耗时"></a>
-  <br><sub>运行概览里的演示会话。每条横条对应一轮回话。</sub>
+  <br><sub>运行概览中的演示会话。每条横条显示一轮回话从模型到游戏的耗时。</sub>
 </p>
 
 ## 安装
 
-已在 Windows 上用 Mod Organizer 2 实测 Skyrim Special Edition 1.5.97。安装前先准备与游戏版本配套的 [SKSE](https://skse.silverlock.org/) 和 [Address Library](https://www.nexusmods.com/skyrimspecialedition/mods/32444)。
+目前的实机安装与游玩记录使用 **Windows 版 Skyrim Special Edition 1.5.97 和 Mod Organizer 2**。安装前准备与游戏版本配套的 [SKSE](https://skse.silverlock.org/) 和 [Address Library](https://www.nexusmods.com/skyrimspecialedition/mods/32444)。
 
-一个 ZIP 内含游戏插件、对话与法术，以及随游戏启动的本地服务。可以从仓库[生成客户端安装包](clients/skyrim/README.md#编译和打包)。
+从仓库[打包 Animacy ZIP](clients/skyrim/README.md#编译和打包)。一个 ZIP 里有 SKSE 插件、`Animacy.esp` 和本机服务，直接作为一个模组安装。
 
 1. 在 MO2 用「从压缩包安装模组」打开 Animacy ZIP。左侧启用 Animacy，右侧勾选 `Animacy.esp`。
 2. 选 MO2 右上角的 **SKSE** 启动游戏。如果弹出 Steam 提示，可以选 **Skip Steam** 继续。Animacy 服务会随游戏启动和关闭。
-3. 保持游戏运行，打开 [Animacy 设置](http://127.0.0.1:4998/ui/)。在「对话模型」填服务地址、模型和服务要求的密钥，保存后点「测试每个模型」。想开口说话或听到回话，再配置「语音」。
+3. 保持游戏运行，打开 [Animacy 设置](http://127.0.0.1:4998/ui/)。在「对话模型」填服务地址、模型和所需密钥，保存后点「测试每个模型」。
+4. 回到游戏，看着一位 NPC，按 <kbd>Enter</kbd> 输入一句话。先确认能看到回话字幕，再到「语音」配置麦克风和配音。[服务与音色设置](docs/features.md#模型与识别)
 
 ## 游戏里的对话
 
@@ -41,59 +42,34 @@
 
 回话按句播放，第一句准备好就能开口。附近有剧情对白时，Animacy 暂停自己的语音和字幕，等游戏台词播完再接上。
 
-### 场景、记忆和动作
+## 怎么运行
 
-NPC 会根据当前地点、时间和附近的人接话。换了场景，下一轮会用更新后的环境信息。需要让 NPC 看游戏画面时，可以在「游戏与画面」打开截图，并使用能读图的对话模型。
-
-在「对话与记忆」可以查看和修改角色记忆，也可以补写角色背景、选择 NPC 回复的语言。想让随从停在原地，直接对她说「在这里等我」。跟随、等待等动作可以在「NPC 动作」里逐项开关。
-
-## 模型与音色
-
-可以混用本机和在线服务。配好对话模型，就能在游戏里打字并看到字幕。麦克风和配音可以各自开关。设了备用模型后，主模型出错或迟迟没有开口时，Animacy 会尝试备用模型。
-
-| 要配置什么 | 去哪里设置 | 支持的接口 |
-| --- | --- | --- |
-| 对话模型 | 对话模型 | OpenAI Chat Completions 兼容接口 |
-| 语音输入 | 语音 → 语音输入 | ElevenLabs Scribe、OpenAI 兼容转写接口、自定义 HTTP |
-| 语音输出 | 语音 → 语音输出 | ElevenLabs、OpenAI 兼容语音接口、GPT-SoVITS、自定义 HTTP |
-
-给某位 NPC 单独配音时，在「语音输出」的 **音色映射** 填写游戏里的角色名和服务里的音色。例如在 ElevenLabs 中，用角色名对应 `voice_id`。
-
-```json
-{
-  "伊芮": "YOUR_VOICE_ID"
-}
+```mermaid
+flowchart TD
+    Game["Skyrim<br/>Animacy SKSE 插件"] <-->|"场景 · 台词"| Local["AnimacyService<br/>本机服务"]
+    Browser["浏览器设置"] <--> Local
+    Local <-->|"模型 · 识别 · 合成"| Providers["本地或在线服务"]
+    classDef component fill:#1b1d25,stroke:#686873,color:#f5eee2
+    classDef service fill:#edb45a,stroke:#9b662b,color:#251912
+    class Game,Browser,Providers component
+    class Local service
 ```
 
-把示例换成你自己的角色名和音色 ID，再保存。也可以按 `FemaleEvenToned` 这类游戏声音类型分配。在「语音」页点「合成试听」确认服务能出声，再进游戏听指定 NPC 的音色。角色台词合成失败时会先重试，仍失败就保留这句字幕。
+游戏端读取当前场景，负责原生字幕、角色发声、口型和动作。随游戏启动的本机服务处理录音、对话和记忆，按设置连接模型和语音服务。游戏端会回报台词的播放进度，插话时据此保留你已经听到的内容。
+
+## 功能手册
+
+| 想了解什么 | 查哪里 |
+| --- | --- |
+| 松开 V、连续插话、多人接话时会发生什么 | [开始和打断对话](docs/features.md#开始和打断对话) |
+| NPC 知道什么、怎么修改角色背景和记忆 | [场景和画面](docs/features.md#场景和画面) · [角色与记忆](docs/features.md#角色与记忆) |
+| 接入模型、配置麦克风和角色音色 | [模型与识别](docs/features.md#模型与识别) · [角色音色](docs/features.md#角色音色) |
+| 开关 NPC 动作、找出哪一段在等 | [NPC 动作](docs/features.md#npc-动作) · [运行概览](docs/features.md#运行概览) |
 
 <p align="center">
   <a href="docs/screenshots/voice-settings.png"><img src="docs/screenshots/voice-settings.png" alt="Animacy 语音输出设置，显示默认音色和按角色名设置的音色映射"></a>
-  <br><sub>语音输出里的角色音色映射示例。</sub>
+  <br><sub>可以按游戏里的名字或声音类型为角色指定音色。</sub>
 </p>
-
-## 常见问题
-
-<details>
-<summary>设置页打不开</summary>
-
-确认游戏仍在运行，且它是从 MO2 的 SKSE 启动的。若改过 <code>Animacy.ini</code> 的 <code>Port</code>，打开设置页时也换成对应端口。
-
-</details>
-
-<details>
-<summary>能打字，但按 V 没反应</summary>
-
-在「语音输入」选好语音识别服务并保存。确认「麦克风」和「按键说话的键」设置正确，再切回 Skyrim 窗口按住说话。可以在「连接测试」上传一段 WAV，用「识别这段录音」检查服务。
-
-</details>
-
-<details>
-<summary>有字幕但没有声音，或者角色音色不对</summary>
-
-先用「合成试听」检查服务。指定角色的音色用游戏里显示的名字匹配，核对「音色映射」里的名字和音色 ID 后，回游戏开一段新对话确认。
-
-</details>
 
 ## 许可
 

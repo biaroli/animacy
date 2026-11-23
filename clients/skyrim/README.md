@@ -10,6 +10,10 @@ MO2 安装与游戏内用法见[项目首页](../../README.md#安装)。一个�
 
 安装 Visual Studio 2022 Build Tools 的 C++ 桌面开发组件、CMake、Ninja 和 vcpkg。以下命令在仓库根目录运行。
 
+### Build and package
+
+Install Visual Studio 2022 Build Tools with **Desktop development with C++**, CMake, Ninja, and vcpkg. Run these commands from the repository root. Set `VCPKG_ROOT` to your vcpkg folder.
+
 ```bat
 set VCPKG_ROOT=D:\vcpkg
 clients\skyrim\build.cmd
@@ -17,6 +21,8 @@ ctest --test-dir clients\skyrim\build\release --output-on-failure
 ```
 
 用独立的 Python 环境打包，在环境中安装项目的音频依赖和 PyInstaller。
+
+Use a separate Python environment for packaging. Install Animacy's audio dependencies and PyInstaller there, then run the packaging command. Use `--language en` and an English output filename for the English mod archive.
 
 ```bat
 python -m pip install ".[audio]" pyinstaller
