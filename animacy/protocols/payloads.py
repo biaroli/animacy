@@ -89,7 +89,7 @@ def _actor(row: Any, db: CharacterDB, language: str) -> Character | None:
 
 def context_values(value: Any, db: CharacterDB, language: str) -> dict:
     data = object_value(value, "context")
-    out = {key: str(data[key] or "") for key in ("location", "weather") if key in data}
+    out = {key: str(data[key] or "") for key in ("location", "weather", "scene_id") if key in data}
     for key in ("hour", "game_days"):
         if key in data:
             parsed = number(data[key])

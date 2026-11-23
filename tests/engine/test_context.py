@@ -36,6 +36,15 @@ def test_explicit_place_wins_over_late_location_and_combat_events():
     assert "现在在寒犁农场" in note
 
 
+def test_rooms_with_the_same_display_name_clear_the_old_scene():
+    ctx = Context()
+    ctx.update(location="旅馆", scene_id="00000010", events=["小帕 hit 熊."])
+    ctx.update(location="旅馆", scene_id="00000011", events=["小帕 picked up / took 苹果."])
+    ctx.update(location="旅馆", scene_id="00000011")
+    assert ctx.location_changes == 1
+    assert ctx.take_events(5)[0] == ["小帕 picked up / took 苹果"]
+
+
 def test_old_events_expire():
     assert drop_stale(["旧事.", "新事."], [0.0, 100.0], now=130.0, max_age=60.0) == ["新事."]
     assert drop_stale(["旧事.", "新事."], [0.0, 100.0], now=130.0, max_age=0) == ["旧事.", "新事."]

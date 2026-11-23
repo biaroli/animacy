@@ -64,10 +64,20 @@ def _restore_masks(before, after):
     return after
 
 
+_OTHER_CLIENT_SETTINGS = {
+    "game", "game_mod_voice_path", "poll_keepalive_seconds", "voice_per_character_folder",
+    "fuz_tools_path", "xwma_encode_path", "fo4vr_bridge_folder", "input_mode",
+    "voice_playback", "playback_device", "reply_filler_seconds", "lip_enabled", "lip_facefx_path", "lip_timeout",
+    "server_port", "server_host", "access_token",
+}
+
+
 class SettingsUI:
     def __init__(self, services: Services):
         self.services = services
         self.settings = services.settings
+        self.visible = [setting for setting in definitions()
+                        if not services.native_only or setting.key not in _OTHER_CLIENT_SETTINGS]
         self.sockets: set[web.WebSocketResponse] = set()
 
     def register(self, app: web.Application) -> None:
@@ -102,16 +112,16 @@ class SettingsUI:
         })
 
     async def schema(self, _: web.Request) -> web.Response:
-        return web.json_response({"settings": [setting.schema() for setting in definitions()]})
+        return web.json_response({"settings": [setting.schema() for setting in self.visible]})
 
     def _values(self) -> dict:
-        specs = {setting.key: self.settings[setting.key] for setting in definitions() if setting.type == "secret"}
+        specs = {setting.key: self.settings[setting.key] for setting in self.visible if setting.type == "secret"}
         for value in specs.values():
             resolve(value, self.services.data_dir)
         return {
             setting.key: ({"set": bool(specs[setting.key].strip()), "source": describe_source(specs[setting.key])}
                           if setting.type == "secret" else _safe(self.settings[setting.key]))
-            for setting in definitions()
+            for setting in self.visible
         }
 
     async def values(self, _: web.Request) -> web.Response:

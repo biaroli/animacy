@@ -10,10 +10,12 @@ from typing import Callable
 from animacy.core.log import say
 from animacy.engine.conversation import Conversation
 from animacy.voice.audio import pcm_wav
-from animacy.voice.capture import RATE, Listener, hotkey_code
+from animacy.voice.capture import RATE, Listener, _dbfs, hotkey_code
 from animacy.voice.http import VoiceError
 
 log = logging.getLogger("animacy.voice")
+_QUIET_DBFS = -55.0
+_MIN_AUDIBLE_FRAMES = 3
 
 
 @dataclass
@@ -23,6 +25,7 @@ class RecordedSpeech:
     stream: asyncio.Queue[bytes | None] | None = None
     realtime: asyncio.Task[str] | None = None
     deliberate: bool = False
+    audible_frames: int = 0
 
 
 @dataclass(frozen=True)
@@ -114,7 +117,8 @@ class PushToTalk:
         if record is None:
             return
         self.last_release = now
-        if now - record.started >= self.settings["ptt_min_press_seconds"] and record.frames:
+        if (now - record.started >= self.settings["ptt_min_press_seconds"]
+                and record.audible_frames >= _MIN_AUDIBLE_FRAMES):
             if record.stream is not None:
                 record.stream.put_nowait(None)
             task = asyncio.create_task(self._transcribe(record, now))
@@ -147,7 +151,7 @@ class PushToTalk:
                 while (not self.conversation.ended and self.conversation.input_mode == "ptt"
                        and self.settings["ai_enabled"] and self.settings["stt_service"] != "none"):
                     now = loop.time()
-                    pressed = key_down(code)
+                    pressed = not self.conversation.paused and key_down(code)
                     if pressed and not latched:
                         self._start(now, buffered)
                     elif not pressed and latched:
@@ -171,6 +175,8 @@ class PushToTalk:
                             buffered.append(frame)
                     else:
                         record.frames.append(frame)
+                        if _dbfs(frame) > _QUIET_DBFS:
+                            record.audible_frames += 1
                         if record.stream is not None and not record.realtime.done():
                             record.stream.put_nowait(frame)
         except (VoiceError, OSError, ValueError) as error:

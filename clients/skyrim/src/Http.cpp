@@ -27,7 +27,7 @@ namespace
 
 Http::Http(std::wstring host, std::uint16_t port)
 {
-	session_ = WinHttpOpen(L"Animacy-Skyrim/0.1", WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_NO_PROXY_NAME,
+	session_ = WinHttpOpen(L"Animacy-Skyrim/0.2", WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_NO_PROXY_NAME,
 		WINHTTP_NO_PROXY_BYPASS, 0);
 	if (session_) {
 		connection_ = WinHttpConnect(session_, host.c_str(), port, 0);
@@ -73,6 +73,8 @@ HttpResponse Http::Send(const wchar_t* method, const std::string& path, const st
 		return response;
 	}
 	WinHttpSetTimeouts(request.value, timeoutMs, timeoutMs, timeoutMs, timeoutMs);
+	DWORD disabled = WINHTTP_DISABLE_REDIRECTS;
+	WinHttpSetOption(request.value, WINHTTP_OPTION_DISABLE_FEATURE, &disabled, sizeof(disabled));
 	const wchar_t* headers = L"Content-Type: application/json\r\n";
 	const BOOL     sent = WinHttpSendRequest(request.value, body.empty() ? WINHTTP_NO_ADDITIONAL_HEADERS : headers,
         body.empty() ? 0 : static_cast<DWORD>(-1L),
@@ -89,10 +91,18 @@ HttpResponse Http::Send(const wchar_t* method, const std::string& path, const st
 	response.status = static_cast<int>(status);
 	for (;;) {
 		DWORD available = 0;
-		if (!WinHttpQueryDataAvailable(request.value, &available) || available == 0) {
+		if (!WinHttpQueryDataAvailable(request.value, &available)) {
+			response.error = std::format("read failed ({})", GetLastError());
+			break;
+		}
+		if (available == 0) {
 			break;
 		}
 		const std::size_t offset = response.body.size();
+		if (available > 64u * 1024u * 1024u - offset) {
+			response.error = "response too large";
+			break;
+		}
 		response.body.resize(offset + available);
 		DWORD read = 0;
 		if (!WinHttpReadData(request.value, response.body.data() + offset, available, &read)) {
@@ -101,10 +111,6 @@ HttpResponse Http::Send(const wchar_t* method, const std::string& path, const st
 			break;
 		}
 		response.body.resize(offset + read);
-		if (response.body.size() > 64u * 1024u * 1024u) {
-			response.error = "response too large";
-			break;
-		}
 	}
 	return response;
 }

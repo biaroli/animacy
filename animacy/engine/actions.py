@@ -182,11 +182,14 @@ class ActionEngine:
     def available(self, conv: Any) -> list[ActionDef]:
         overrides = self.settings["actions_enabled"] or {}
         kind = conv.kind
+        allowed = getattr(conv, "client_actions", None)
         out = []
         for action in self.catalogue:
             if not overrides.get(action.identifier, action.enabled):
                 continue
             if self.game not in action.games or kind not in action.modes:
+                continue
+            if allowed is not None and action.handled_by == "game" and not {action.tool_name, action.identifier} & allowed:
                 continue
             out.append(action)
         return sorted(out, key=lambda a: a.tool_name)

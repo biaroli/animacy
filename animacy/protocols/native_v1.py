@@ -9,12 +9,14 @@ import logging
 import uuid
 from collections import OrderedDict
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import TYPE_CHECKING, Any
 
 from aiohttp import WSMsgType, web
 
 from animacy.core.log import say
 from animacy.core.secrets import redact
+from animacy.engine.actions import load_catalogue
 from animacy.engine.characters import Roster
 from animacy.engine.context import Context
 from animacy.engine.conversation import Conversation, State
@@ -30,6 +32,33 @@ MAX_AUDIO = 64 * 1024 * 1024
 log = logging.getLogger("animacy.native")
 MAX_INPUT_AUDIO = 8 * 1024 * 1024
 MAX_SESSIONS = 32
+MAX_HEARD = 8
+
+
+@lru_cache(maxsize=1)
+def _tool_names() -> dict[str, str]:
+    return {action.identifier: action.tool_name for action in load_catalogue()}
+
+
+def named_actions(actions: list | None) -> list:
+    """Action payloads with the catalogue's short name added, so a native client can switch on "follow_player"
+    instead of the identifier the older game scripts use."""
+    names = _tool_names()
+    out = []
+    for action in actions or []:
+        if isinstance(action, dict) and "name" not in action:
+            ident = str(action.get("identifier", ""))
+            action = {**action, "name": names.get(ident, ident)}
+        out.append(action)
+    return out
+
+
+def client_action_names(value: Any) -> set[str] | None:
+    if value is None:
+        return None
+    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+        raise ValueError("options.actions must be a list of action names")
+    return {item.strip() for item in value if item.strip()}
 
 
 @dataclass
@@ -43,6 +72,12 @@ class NativeSession:
     inputs: OrderedDict[str, None] = field(default_factory=OrderedDict)
     listener: Any = None
     listener_task: asyncio.Task | None = None
+    heard: list[str] = field(default_factory=list)  # recognized speech the client has not fetched yet
+    voice_handoff: bool = False
+    voice_input: VoiceInput | None = None
+
+    def pause_playback(self) -> bool:
+        return self.voice_handoff and self.listener is not None and self.listener.active
 
     def push(self, event: dict) -> bool:
         if self.socket is not None and not self.socket.closed:
@@ -53,6 +88,15 @@ class NativeSession:
                 self.events.put_nowait(event)
                 return True
         return False
+
+
+@dataclass(frozen=True)
+class VoiceInput:
+    id: str
+    text: str
+    released: float
+    recognized: float
+    segments: int
 
 
 class APIError(ValueError):
@@ -94,6 +138,7 @@ class NativeAPI:
         root = "/v1/sessions/{session_id}"
         app.router.add_get(root, self.status)
         app.router.add_post(root + "/input", self.input)
+        app.router.add_get(root + "/voice", self.voice_status)
         app.router.add_post(root + "/context", self.context)
         app.router.add_post(root + "/playback", self.playback)
         app.router.add_post(root + "/interrupt", self.interrupt)
@@ -130,6 +175,7 @@ class NativeAPI:
         context = Context(language=language)
         context.update(**context_values(payload.get("context", {}), db, language))
         options = object_value(payload.get("options", {}), "options")
+        client_actions = client_action_names(options.get("actions"))
         async with self._start:
             for ident, previous in list(self.sessions.items()):
                 if previous.conversation.ended and previous.socket is None and len(self.sessions) >= MAX_SESSIONS:
@@ -144,6 +190,7 @@ class NativeAPI:
                 playback_ack=flag(options.get("playback_ack", True)),
             )
             session = self.sessions[ident] = NativeSession(conversation, db)
+            conversation.client_actions = client_actions
             if flag(options.get("stream_preview")):
                 conversation.on_text = lambda gen, index, sentence: session.push({
                     "type": "text_delta", "line_id": f"{gen}:{index}", "speaker": sentence.speaker.name,
@@ -154,22 +201,32 @@ class NativeAPI:
                     "audio_base64": base64.b64encode(pcm).decode("ascii"),
                 })
             await conversation.start()
+            session.voice_handoff = flag(options.get("voice_handoff", False))
+            listen_key = None
             if str(options.get("listen") or "").lower() == "ptt":
-                self._listen(session)
-        return web.json_response({"session_id": ident, "state": conversation.state.value}, status=201)
+                for previous in list(self.sessions.values()):
+                    if previous is not session and previous.listener is not None:
+                        await self._stop_listening(previous)
+                if self._listen(session):
+                    listen_key = self.services.settings["ptt_hotkey"]
+        reply = {"session_id": ident, "state": conversation.state.value}
+        if listen_key:
+            reply["listen_key"] = listen_key
+        return web.json_response(reply, status=201)
 
-    def _listen(self, session: NativeSession) -> None:
+    def _listen(self, session: NativeSession) -> bool:
         """Server-side push-to-talk for a native session: the server watches the key while the game window is in
         front, records the microphone, transcribes, and answers. The game client only shows and plays lines."""
         if self.services.settings["stt_service"] == "none":
             log.warning(say("原生对话要求按键说话，但没有设置语音识别服务", "A native session asked for push-to-talk, "
                             "but no speech recognition service is set"))
-            return
+            return False
         conversation = session.conversation
         conversation.input_mode = "ptt"
-        session.listener = self.services.push_to_talk(conversation)
+        session.listener = self.services.push_to_talk(conversation, session.db.profile)
         session.listener_task = asyncio.create_task(self._feed_speech(session))
         conversation.on_end(lambda _: asyncio.ensure_future(self._stop_listening(session)))
+        return True
 
     async def _feed_speech(self, session: NativeSession) -> None:
         monitor, conversation = session.listener, session.conversation
@@ -179,9 +236,16 @@ class NativeAPI:
             if not batch:
                 continue
             text = "\n".join(piece.text for piece in batch)
-            conversation.voice_recognized(batch[-1].released, max(piece.recognized for piece in batch), len(batch))
+            speech = VoiceInput(uuid.uuid4().hex, text, batch[-1].released,
+                                max(piece.recognized for piece in batch), len(batch))
+            if session.voice_handoff:
+                session.voice_input = speech
+                continue
+            if not session.push({"type": "heard", "text": text}):
+                session.heard.append(text)
+                del session.heard[:-MAX_HEARD]
             try:
-                await conversation.player_input(text)
+                await self._input(session, {"text": text}, speech=speech)
             except Exception:
                 log.exception("native push-to-talk input failed")
             finally:
@@ -190,6 +254,7 @@ class NativeAPI:
     async def _stop_listening(self, session: NativeSession) -> None:
         task, session.listener_task = session.listener_task, None
         monitor, session.listener = session.listener, None
+        session.voice_input = None
         if task is not None:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
@@ -200,15 +265,22 @@ class NativeAPI:
         conversation = self._session(request).conversation
         return web.json_response(conversation.status())
 
+    async def voice_status(self, request: web.Request) -> web.Response:
+        session = self._session(request)
+        pending = session.voice_input
+        return web.json_response({"paused": session.pause_playback(),
+                                  "input": {"id": pending.id, "text": pending.text} if pending else None})
+
     async def input(self, request: web.Request) -> web.Response:
         session = self._session(request)
         await self._input(session, object_value(await request.json(), "input"))
         return web.json_response({"ok": True}, status=202)
 
-    async def _input(self, session: NativeSession, data: dict) -> None:
+    async def _input(self, session: NativeSession, data: dict, *, speech: VoiceInput | None = None) -> None:
         conversation = session.conversation
         async with session.input:
-            request_id = data.get("request_id")
+            voice_id = data.get("voice_input_id")
+            request_id = voice_id if voice_id is not None else data.get("request_id")
             if request_id is not None:
                 if not isinstance(request_id, str) or not 1 <= len(request_id) <= 128:
                     raise ValueError("request_id must contain 1 to 128 characters")
@@ -216,7 +288,11 @@ class NativeAPI:
                     return
             if conversation.ended:
                 raise APIError("ended", "对话已结束", "Session has ended", 409)
-            text = data.get("text")
+            if voice_id is not None:
+                speech = session.voice_input
+                if speech is None or speech.id != voice_id:
+                    raise APIError("stale_voice", "这段语音已处理", "Voice input is no longer pending", 409)
+            text = speech.text if speech is not None else data.get("text")
             if text is None and "audio_wav_base64" in data:
                 try:
                     encoded = data["audio_wav_base64"]
@@ -231,11 +307,17 @@ class NativeAPI:
             if data.get("playback") is not None:
                 await self._ack(session, object_value(data["playback"], "playback"))
             image = await self.services.observe(conversation, text, session.db.profile)
+            if speech is not None:
+                conversation.voice_recognized(speech.released, speech.recognized, speech.segments)
             await conversation.player_input(text, image_url=image)
             if request_id is not None:
                 session.inputs[request_id] = None
                 if len(session.inputs) > 128:
                     session.inputs.popitem(last=False)
+            if voice_id is not None:
+                session.voice_input = None
+                if session.listener is not None:
+                    session.listener.resume_after_handoff()
 
     async def context(self, request: web.Request) -> web.Response:
         session = self._session(request)
@@ -313,16 +395,17 @@ class NativeAPI:
             "type": "line", "line_id": item.playback_id, "speaker": item.speaker.name,
             "speaker_ref_id": item.speaker.ref_id, "text": session.db.profile.cut_text(item.text),
             "duration": item.duration, "audio_url": url, "narration": item.is_narration,
-            "silent": item.clip.silent, "actions": item.actions,
+            "silent": item.clip.silent, "actions": named_actions(item.actions),
         }
 
     async def _next(self, session: NativeSession, wait: float) -> dict:
         async with session.output:
-            item = await session.conversation.next_item(wait)
+            item = await session.conversation.next_item(wait, blocked=session.pause_playback)
             if isinstance(item, Line):
                 return self._line(session, item)
             if isinstance(item, ActionItem):
-                return {"type": "action", "actions": item.actions, "requires_response": item.requires_response,
+                return {"type": "action", "actions": named_actions(item.actions),
+                        "requires_response": item.requires_response,
                         "speaker": item.speaker.name if item.speaker else None}
             if isinstance(item, PlayerTurn):
                 return {"type": "player_turn", "error": item.error}
@@ -342,6 +425,8 @@ class NativeAPI:
         wait = number(request.query.get("wait"))
         wait = 20 if wait is None else min(max(wait, 0), 60)
         conversation = session.conversation
+        if session.heard:
+            return web.json_response({"type": "heard", "text": session.heard.pop(0)})
         if flag(request.query.get("hold_turn")) and conversation.state is State.PLAYER_TURN:
             # A polling game client: while it is the player's turn, hold the request until the turn changes
             # instead of answering player_turn at once, so the client does not spin.
@@ -349,6 +434,8 @@ class NativeAPI:
                 await asyncio.wait_for(conversation.wait_state_change(State.PLAYER_TURN), wait)
             except asyncio.TimeoutError:
                 return web.json_response({"type": "player_turn", "error": None})
+            if session.heard:
+                return web.json_response({"type": "heard", "text": session.heard.pop(0)})
         return web.json_response(await self._next(session, wait))
 
     async def stream(self, request: web.Request) -> web.WebSocketResponse:

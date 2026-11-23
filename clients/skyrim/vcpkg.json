@@ -1,14 +1,21 @@
 {
   "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
   "name": "animacy-skyrim",
-  "version-semver": "0.1.0",
+  "version-semver": "0.2.0",
   "description": "Animacy game client for Skyrim SE / AE / VR (SKSE plugin).",
   "supports": "windows & x64",
   "dependencies": [
     "commonlibsse-ng",
     "directxtk",
+    {
+      "name": "imgui",
+      "features": ["dx11-binding", "win32-binding", "freetype"]
+    },
     "nlohmann-json",
     "spdlog"
+  ],
+  "overrides": [
+    { "name": "imgui", "version": "1.92.9" }
   ],
   "builtin-baseline": "15e5f3820f0370f1ba7150853762cec0688cd396"
 }

@@ -1,4 +1,5 @@
 #include "Game.h"
+#include "Config.h"
 
 namespace
 {
@@ -6,7 +7,26 @@ namespace
 
 	std::string Text(const char* value)
 	{
-		return value ? std::string(value) : std::string();
+		if (!value || !*value) {
+			return {};
+		}
+		if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value, -1, nullptr, 0)) {
+			return value;
+		}
+		// Some translated plugins still store names in the Windows code page.
+		const UINT codePage = Config::Get().Chinese() ? 936 : CP_ACP;
+		const int chars = MultiByteToWideChar(codePage, 0, value, -1, nullptr, 0);
+		if (!chars) {
+			return {};
+		}
+		std::wstring wide(static_cast<std::size_t>(chars), L'\0');
+		MultiByteToWideChar(codePage, 0, value, -1, wide.data(), chars);
+		const int bytes = WideCharToMultiByte(CP_UTF8, 0, wide.data(), chars - 1, nullptr, 0, nullptr, nullptr);
+		std::string output(static_cast<std::size_t>(bytes), '\0');
+		if (bytes) {
+			WideCharToMultiByte(CP_UTF8, 0, wide.data(), chars - 1, output.data(), bytes, nullptr, nullptr);
+		}
+		return output;
 	}
 
 	std::string Hex(RE::FormID id)
@@ -70,9 +90,33 @@ namespace game
 		if (!isPlayer) {
 			if (const auto player = RE::PlayerCharacter::GetSingleton()) {
 				row["distance"] = player->GetPosition().GetDistance(actor->GetPosition()) / kUnitsPerMeter;
+				row["is_enemy"] = actor->IsHostileToActor(player);
 			}
 		}
+		json gear = json::object();
+		for (const auto& [left, slot] : { std::pair{ false, "right_hand" }, std::pair{ true, "left_hand" } }) {
+			if (const auto item = actor->GetEquippedObject(left)) {
+				if (auto name = Text(item->GetName()); !name.empty()) {
+					gear[slot] = std::move(name);
+				}
+			}
+		}
+		if (!gear.empty()) {
+			row["equipment"] = std::move(gear);
+		}
 		return row;
+	}
+
+	json ActorsJson(const std::vector<RE::FormID>& participants)
+	{
+		auto actors = json::array();
+		for (const auto id : participants) {
+			const auto actor = RE::TESForm::LookupByID<RE::Actor>(id);
+			if (actor && !actor->IsDead() && !Name(actor).empty()) {
+				actors.push_back(ActorJson(actor, actor->IsPlayerRef()));
+			}
+		}
+		return actors;
 	}
 
 	json ContextJson(float nearbyMeters, const std::vector<RE::FormID>& participants)
@@ -83,12 +127,22 @@ namespace game
 			return context;
 		}
 		std::string place;
-		if (const auto location = player->GetCurrentLocation()) {
+		const auto location = player->GetCurrentLocation();
+		if (location) {
 			place = Text(location->GetName());
 		}
 		const auto cell = player->GetParentCell();
-		if (place.empty() && cell) {
-			place = Text(cell->GetName());
+		if (cell && (cell->IsInteriorCell() || place.empty())) {
+			const auto room = Text(cell->GetName());
+			if (!room.empty()) {
+				place = room;
+			}
+		}
+		const auto world = player->GetWorldspace();
+		const RE::FormID scene = cell && cell->IsInteriorCell() ? cell->GetFormID() :
+			location ? location->GetFormID() : world ? world->GetFormID() : 0;
+		if (scene) {
+			context["scene_id"] = Hex(scene);
 		}
 		if (!place.empty()) {
 			context["location"] = place;
@@ -97,7 +151,9 @@ namespace game
 			context["hour"] = static_cast<int>(calendar->GetHour());
 			context["game_days"] = calendar->GetDaysPassed();
 		}
-		if (cell && !cell->IsInteriorCell()) {
+		if (cell && cell->IsInteriorCell()) {
+			context["weather"] = "";
+		} else if (cell) {
 			if (const auto sky = RE::Sky::GetSingleton()) {
 				const int weather = WeatherClass(sky->currentWeather);
 				if (weather >= 0) {
@@ -139,5 +195,58 @@ namespace game
 		if (!text.empty()) {
 			RE::SendHUDMessage::ShowHUDMessage(text.c_str());
 		}
+	}
+
+	std::string Name(RE::Actor* actor)
+	{
+		return Text(actor ? actor->GetDisplayFullName() : nullptr);
+	}
+
+	RE::FormID ParseFormId(const std::string& hex)
+	{
+		try {
+			std::size_t end = 0;
+			const auto form = std::stoul(hex, &end, 16);
+			return end == hex.size() ? static_cast<RE::FormID>(form) : 0;
+		} catch (...) {
+			return 0;
+		}
+	}
+
+	RE::Actor* FindByName(const std::string& name, const std::vector<RE::FormID>& participants, float meters)
+	{
+		if (name.empty()) {
+			return nullptr;
+		}
+		const auto player = RE::PlayerCharacter::GetSingleton();
+		if (player && (Name(player) == name || name == "player" || name == "玩家" || name == "你")) {
+			return player;
+		}
+		RE::Actor* match = nullptr;
+		for (const auto id : participants) {
+			if (const auto actor = RE::TESForm::LookupByID<RE::Actor>(id); CanTalkTo(actor) && Name(actor) == name) {
+				if (match && match != actor) {
+					return nullptr;
+				}
+				match = actor;
+			}
+		}
+		if (match) {
+			return match;
+		}
+		if (const auto lists = RE::ProcessLists::GetSingleton(); lists && player) {
+			for (auto& handle : lists->highActorHandles) {
+				const auto pointer = handle.get();
+				const auto actor = pointer.get();
+				if (CanTalkTo(actor) && Name(actor) == name &&
+					player->GetPosition().GetDistance(actor->GetPosition()) <= meters * kUnitsPerMeter) {
+					if (match && match != actor) {
+						return nullptr;
+					}
+					match = actor;
+				}
+			}
+		}
+		return match;
 	}
 }

@@ -1,6 +1,8 @@
 #include "Config.h"
 #include "Conversation.h"
 #include "Events.h"
+#include "Forms.h"
+#include "Overlay.h"
 
 namespace
 {
@@ -21,11 +23,20 @@ namespace
 	{
 		switch (message->type) {
 		case SKSE::MessagingInterface::kDataLoaded:
+			Config::ResolveLanguage();
+			forms::Prepare();
 			events::Register();
+			overlay::OnDeviceReady();
+			Conversation::Get().WarmServer();
 			break;
 		case SKSE::MessagingInterface::kPreLoadGame:
-		case SKSE::MessagingInterface::kNewGame:
 			Conversation::Get().Stop();
+			break;
+		case SKSE::MessagingInterface::kNewGame:
+		case SKSE::MessagingInterface::kPostLoadGame:
+			Conversation::Get().Stop();
+			forms::ClearMarks();
+			forms::GiveMagic();
 			break;
 		default:
 			break;
@@ -37,7 +48,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse)
 {
 	SKSE::Init(skse, false);
 	SetupLog();
-	SKSE::log::info("Animacy game client {} on {}", "0.1.0", skse->RuntimeVersion().string());
+	SKSE::log::info("Animacy game client {} on {}", "0.2.0", skse->RuntimeVersion().string());
 	Config::Load();
 	SKSE::GetMessagingInterface()->RegisterListener(OnMessage);
 	return true;

@@ -97,6 +97,8 @@ class Conversation:
         self.world_id = world_id
         self.id = conversation_id or uuid.uuid4().hex[:12]
         self.input_mode = input_mode
+        # Action names (tool names or identifiers) the game client can carry out; None offers the whole catalogue.
+        self.client_actions: set[str] | None = None
         self._state = State.STARTING
         self._state_changed = asyncio.Event()
         self.history: list[HistoryMessage] = []

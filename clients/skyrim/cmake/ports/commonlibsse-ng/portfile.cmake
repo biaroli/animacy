@@ -36,6 +36,17 @@ file(READ "${CONFIG_FILE}" CONFIG_CONTENT)
 file(WRITE "${CONFIG_FILE}" "include(CMakeFindDependencyMacro)\nfind_dependency(directxtk CONFIG)\n${CONFIG_CONTENT}")
 
 file(INSTALL "${SOURCE_PATH}/extern/openvr/headers/" DESTINATION "${CURRENT_PACKAGES_DIR}/include")
+
+# The exported target links openvr_api.lib by its path in the build tree, which vcpkg deletes after the install.
+# Ship the library with the package and point the target at it.
+file(INSTALL "${SOURCE_PATH}/extern/openvr/lib/win64/openvr_api.lib" DESTINATION "${CURRENT_PACKAGES_DIR}/lib")
+file(GLOB TARGET_FILES "${CURRENT_PACKAGES_DIR}/share/CommonLibSSE/CommonLibSSE-targets*.cmake")
+foreach(TARGET_FILE IN LISTS TARGET_FILES)
+    file(READ "${TARGET_FILE}" TARGET_CONTENT)
+    string(REGEX REPLACE "[A-Za-z]:/[^;\">]*/extern/openvr/lib/win64/openvr_api\\.lib" "\${_IMPORT_PREFIX}/lib/openvr_api.lib"
+        TARGET_CONTENT "${TARGET_CONTENT}")
+    file(WRITE "${TARGET_FILE}" "${TARGET_CONTENT}")
+endforeach()
 file(REMOVE_RECURSE "${CURRENT_PACKAGES_DIR}/debug/include")
 file(REMOVE_RECURSE "${CURRENT_PACKAGES_DIR}/share/CommonLibSSE/CommonLibSSE")
 file(INSTALL "${SOURCE_PATH}/COPYING" DESTINATION "${CURRENT_PACKAGES_DIR}/share/${PORT}" RENAME copyright)

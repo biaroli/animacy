@@ -11,8 +11,8 @@ from animacy.core.settings import Settings
 from tests.helpers import run
 
 
-async def serve_and_get(paths, extra_routes=None):
-    services = Services(Settings(), None)
+async def serve_and_get(paths, extra_routes=None, *, native_only=False):
+    services = Services(Settings(), None, native_only=native_only)
     app = create_app(services)
     for path, handler in (extra_routes or {}).items():
         app.router.add_get(path, handler)
@@ -39,6 +39,14 @@ def test_health_and_info():
     assert status2 == 200 and info["version"] == __version__
     assert {"python", "aiohttp", "protocols", "games"} <= set(info)
     assert info["protocols"] == ["bethesda_http", "native_v1"]
+
+
+def test_bundled_service_only_registers_native_transport_and_settings():
+    (_, info), (_, schema) = run(serve_and_get(["/v1/info", "/v1/settings/schema"], native_only=True))
+    assert info["protocols"] == ["native_v1"]
+    keys = {setting["key"] for setting in schema["settings"]}
+    assert {"tts_voice_map", "ptt_hotkey"} <= keys
+    assert keys.isdisjoint({"game_mod_voice_path", "lip_facefx_path", "voice_playback"})
 
 
 def test_a_crashing_handler_returns_json_500_and_the_server_keeps_going():

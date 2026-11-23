@@ -10,6 +10,7 @@ import pkgutil
 import platform
 import sys
 from pathlib import Path
+from typing import Callable
 
 import animacy
 from animacy import __version__
@@ -46,7 +47,9 @@ def check() -> int:
     return 0
 
 
-async def _serve(data_dir: Path, host: str | None, port: int | None) -> int:
+async def _serve(data_dir: Path, host: str | None, port: int | None,
+                 keep_running: Callable[[], bool], *, initial_game: str | None = None,
+                 native_only: bool = False) -> int:
     from aiohttp import web
 
     from animacy.app import Services, create_app
@@ -57,6 +60,8 @@ async def _serve(data_dir: Path, host: str | None, port: int | None) -> int:
 
     data_dir.mkdir(parents=True, exist_ok=True)
     settings = Settings(data_dir / "settings.json")
+    if initial_game and (native_only or not settings.is_set("game")):
+        settings.set("game", initial_game, save=False)
     set_language(settings["ui_language"])
     log_file = setup_logging(data_dir)
     host = host or settings["server_host"]
@@ -65,7 +70,7 @@ async def _serve(data_dir: Path, host: str | None, port: int | None) -> int:
         log.error(say(f"监听地址 {host} 不是本机，必须先设置访问口令（access_token）",
                       f"{host} is not a loopback address; set access_token first"))
         return 2
-    services = Services(settings, data_dir, host=host)
+    services = Services(settings, data_dir, host=host, native_only=native_only)
     app = create_app(services)
     runner = web.AppRunner(app, access_log=None)
     await runner.setup()
@@ -79,19 +84,22 @@ async def _serve(data_dir: Path, host: str | None, port: int | None) -> int:
             return 3
         log.info(say(f"Animacy {__version__} 已启动：http://{host}:{port}  数据文件夹：{data_dir}  日志：{log_file}",
                      f"Animacy {__version__} is running at http://{host}:{port}  data: {data_dir}  log: {log_file}"))
-        while True:
-            await asyncio.sleep(1)
+        while keep_running():
+            await asyncio.sleep(0.5)
+        return 0
     finally:
         await runner.cleanup()
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, native_only: bool = False) -> int:
     parser = argparse.ArgumentParser(prog="animacy", description="AI NPC service for open-world games")
     sub = parser.add_subparsers(dest="command", metavar="{serve,check,version,import}")
     serve = sub.add_parser("serve", help="run the server")
     serve.add_argument("--data-dir", help="data folder (default: ANIMACY_DATA_DIR or Documents/My Games/Animacy)")
     serve.add_argument("--host", help="listen address (default from settings: 127.0.0.1)")
     serve.add_argument("--port", type=int, help="port (default from settings: 4999)")
+    serve.add_argument("--game", choices=("skyrim", "skyrimvr"), help="initial game profile for a new data folder")
+    serve.add_argument("--parent-pid", type=int, help=argparse.SUPPRESS)
     sub.add_parser("check", help="import every module and validate bundled data")
     sub.add_parser("version", help="print the version")
     importer = sub.add_parser("import", help="bring characters, memories and voice settings from an earlier setup",
@@ -128,10 +136,18 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"dry_run": args.dry_run, **counts.as_dict()}, ensure_ascii=False))
         return 0
     if args.command == "serve":
+        from animacy.core.parent_process import parent_alive
         from animacy.core.paths import resolve_data_dir
 
         try:
-            return asyncio.run(_serve(resolve_data_dir(args.data_dir), args.host, args.port))
+            with parent_alive(args.parent_pid) as keep_running:
+                if not keep_running():
+                    return 0
+                return asyncio.run(_serve(resolve_data_dir(args.data_dir), args.host, args.port, keep_running,
+                                          initial_game=args.game, native_only=native_only))
+        except (OSError, ValueError) as error:
+            print(f"animacy serve: {error}", file=sys.stderr)
+            return 2
         except KeyboardInterrupt:
             return 0
     parser.print_help()

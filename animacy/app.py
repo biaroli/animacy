@@ -49,7 +49,8 @@ Closer = Callable[[], Awaitable[None]]
 class Services:
     """Everything a request handler may need, created once per server."""
 
-    def __init__(self, settings: Settings, data_dir: str | Path | None, *, host: str | None = None):
+    def __init__(self, settings: Settings, data_dir: str | Path | None, *, host: str | None = None,
+                 native_only: bool = False):
         self.settings = settings
         self.data_dir = Path(data_dir) if data_dir is not None else None
         self.keys = KeyStore(self.data_dir)
@@ -58,6 +59,7 @@ class Services:
         self.chain = ModelChain(settings, self.keys, self.llm)
         self.supervisor = Supervisor("server")
         self.host = host or settings["server_host"]
+        self.native_only = native_only
         self.profiles = load_profiles(self.data_dir)
         self.profile = self.profiles.get(settings["game"], self.profiles["generic"])
         self.memory = MemoryStore(self.data_dir, settings, self.chain) if self.data_dir is not None else NullMemory()
@@ -74,7 +76,8 @@ class Services:
         if profile.id not in self._actions:
             self._actions[profile.id] = ActionEngine(self.settings, profile.family,
                                                      catalogue=None if profile.actions == "bethesda" else [])
-        return EngineDeps(self.settings, self.chain, tts=self.voice.tts(profile), memory=self.memory,
+        return EngineDeps(self.settings, self.chain, tts=self.voice.tts(profile, lip_files=not self.native_only),
+                          memory=self.memory,
                           actions=self._actions[profile.id],
                           world=self.settings["world_description"] or profile.world_text(self.settings["language"]))
 
@@ -109,8 +112,8 @@ class Services:
             await asyncio.sleep(0.5)
             return ""
 
-    def push_to_talk(self, conversation: Conversation) -> PushToTalk:
-        title = self.settings["vision_window_title"].strip() or self.profile.window_title
+    def push_to_talk(self, conversation: Conversation, profile: GameProfile | None = None) -> PushToTalk:
+        title = self.settings["vision_window_title"].strip() or (profile or self.profile).window_title
         return PushToTalk(conversation, self.voice.listener, title,
                           lambda paused: self.voice.playback.set_paused(conversation.id, paused))
 
@@ -174,8 +177,7 @@ async def error_middleware(request: web.Request, handler: Callable[[web.Request]
 
 
 def _register_game_client(app: web.Application, services: Services) -> None:
-    """The HTTP route the installed Skyrim / Fallout 4 game scripts call on port 4999, plus the Fallout 4 VR file
-    exchange. The game cannot reach Animacy without it, so it is always on."""
+    """Register the compatibility transport for existing HTTP and file clients."""
     profile = services.profile
     db = services.character_db(profile.id)
     client = BethesdaClient(services.sessions, db, VoiceDrop(profile, services.settings),
@@ -217,7 +219,8 @@ def create_app(services: Services) -> web.Application:
         return await handler(request)
 
     app = web.Application(middlewares=[error_middleware, authorize, native_errors], client_max_size=12 * 1024 * 1024)
-    _register_game_client(app, services)
+    if not services.native_only:
+        _register_game_client(app, services)
     NativeAPI(services).register(app)
     SettingsUI(services).register(app)
 
@@ -228,7 +231,7 @@ def create_app(services: Services) -> web.Application:
         return web.json_response({
             "name": "animacy", "version": __version__, "python": platform.python_version(),
             "aiohttp": aiohttp.__version__, "protocols": list(services.protocols), "games": list(services.profiles),
-            "capabilities": {"playback_ack": True, "keyed_events": True, "audio_download": True,
+            "capabilities": {"playback_ack": True, "keyed_events": True, "audio_download": True, "voice_handoff": True,
                              "stream_preview": True, "vision": services.settings["vision_mode"] != "off",
                              "speech_input": services.settings["stt_service"] != "none"},
         })

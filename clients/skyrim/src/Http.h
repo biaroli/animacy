@@ -8,7 +8,7 @@ struct HttpResponse
 	std::string body;
 	std::string error;
 
-	[[nodiscard]] bool Ok() const { return status >= 200 && status < 300; }
+	[[nodiscard]] bool Ok() const { return status >= 200 && status < 300 && error.empty(); }
 };
 
 // A small blocking HTTP client for the local Animacy server. One instance can be used from several threads.

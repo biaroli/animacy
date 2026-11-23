@@ -212,17 +212,25 @@ class Context:
     location_changes: int = 0  # counts changes of place, so a reply can tell it was written for an old scene
     seen_location: str = ""
     clock: Callable[[], float] = time.monotonic
+    scene_id: str = ""
 
     def update(self, location: str | None = None, hour: int | None = None, game_days: float | None = None,
                weather: str | None = None, nearby: list[NearbyActor] | None = None,
                custom: dict[str, Any] | None = None, flags: dict[str, Any] | None = None,
-               events: list[str | dict] | None = None) -> None:
+               events: list[str | dict] | None = None, scene_id: str | None = None) -> None:
         if game_days is not None and self.game_days is not None and game_days + 0.00001 < self.game_days:
             return  # A delayed game packet from before the current snapshot.
         place = str(location or "").strip()
-        moved = bool(place and self.seen_location and place != self.seen_location)
+        renamed = bool(place and self.seen_location and place != self.seen_location)
+        scene = str(scene_id or "").strip()
+        scene_changed = bool(scene and self.scene_id and scene != self.scene_id)
         if place:
             self._set_location(place)
+        if scene_changed and not renamed:
+            self.location_changes += 1
+        if scene or renamed:
+            self.scene_id = scene
+        moved = renamed or scene_changed
         if moved:
             self.pending_events.clear()
             self.pending_times.clear()

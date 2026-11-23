@@ -13,7 +13,7 @@ from animacy.voice.tts_providers import PCMConsumer, Speech
 
 
 class GameSpeech:
-    def __init__(self, speech: Speech, lip: LipSync, profile: GameProfile):
+    def __init__(self, speech: Speech, lip: LipSync | None, profile: GameProfile):
         self.speech, self.lip, self.profile = speech, lip, profile
         self.sample_rate = profile.sample_rate
 
@@ -23,7 +23,7 @@ class GameSpeech:
     async def synthesize_streaming(self, text: str, speaker: Character, language: str,
                                    on_pcm: PCMConsumer | None) -> AudioClip:
         audio = await self.speech.synthesize(text, speaker, language, self.sample_rate, on_pcm)
-        if not audio.silent:
+        if self.lip is not None and not audio.silent:
             audio.lip = await self.lip.create(self.profile, audio.wav, text)
         return audio
 
@@ -37,8 +37,8 @@ class VoiceServices:
         self.lip = LipSync(settings)
         self.playback = LocalPlayback(settings)
 
-    def tts(self, profile: GameProfile) -> GameSpeech:
-        return GameSpeech(self.speech, self.lip, profile)
+    def tts(self, profile: GameProfile, *, lip_files: bool = True) -> GameSpeech:
+        return GameSpeech(self.speech, self.lip if lip_files else None, profile)
 
     async def close(self) -> None:
         await self.playback.close()
