@@ -7,6 +7,27 @@ from tests.helpers import run
 from tests.test_game_protocols import server
 
 
+def test_service_log_is_bounded_and_masks_credentials(fake_llm, tmp_path, monkeypatch):
+    plugin = tmp_path / "Animacy.log"
+    monkeypatch.setattr("animacy.ui.api.native_plugin_log", lambda _game: plugin)
+    async def replay():
+        async with server(make_settings(fake_llm), tmp_path) as (client, _):
+            empty = await client.get("/v1/logs/service")
+            assert empty.status == 200
+            path = tmp_path / "logs" / "animacy.log"
+            path.parent.mkdir(exist_ok=True)
+            path.write_text("旧" * 70000 + "\n" + "\n".join(str(n) for n in range(201))
+                            + "\nAuthorization: Bearer example-123456789", encoding="utf-8")
+            result = await client.get("/v1/logs/service")
+            lines = (await result.text()).splitlines()
+            assert result.headers["Cache-Control"] == "no-store"
+            assert len(lines) == 200 and lines[0] == "2" and "example-123456789" not in lines[-1]
+            plugin.write_text("F4SE plugin loaded", encoding="utf-8")
+            assert await (await client.get("/v1/logs/plugin")).text() == "F4SE plugin loaded"
+            assert (await client.get("/v1/logs/settings.json")).status == 404
+    run(replay())
+
+
 def test_settings_ui_schema_save_and_secret_redaction(fake_llm, tmp_path):
     value = "voice-test-key-never-echo"
     settings = make_settings(fake_llm)

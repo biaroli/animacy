@@ -6,7 +6,7 @@ import logging
 import math
 from array import array
 from collections import deque
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from typing import Callable
 
 from animacy.core.log import say
@@ -161,12 +161,9 @@ class Listener:
                         transmit.put_nowait(pcm)
             if not recorded or conversation.ended or not self.settings["ai_enabled"]:
                 return ""
-            text = ""
             if realtime is not None:
                 transmit.put_nowait(None)
-                text = await realtime
-            if not text:
-                text = await self.recognition.transcribe(pcm_wav(b"".join(recorded), RATE), language, names)
+            text = await self.final_text(recorded, realtime, language, names)
             return self.filter_transcript(text, conversation.state.value == "npc_turn")
         finally:
             conversation.player_activity(False)
@@ -174,17 +171,32 @@ class Listener:
                 realtime.cancel()
                 await asyncio.gather(realtime, return_exceptions=True)
 
+    async def final_text(self, frames, realtime, language: str, names: list[str]) -> str:
+        if realtime is not None:
+            try:
+                text = await asyncio.wait_for(realtime, self.settings["stt_final_timeout"])
+            except asyncio.TimeoutError:
+                log.info(say("实时转写未及时确认，改用整段录音。", "Final transcript timed out. Using the full recording."))
+            else:
+                if text:
+                    return text
+        return await self.recognition.transcribe(pcm_wav(b"".join(frames), RATE), language, names)
+
     async def stream_transcript(self, queue, language: str, names: list[str], previous: str) -> str:
         live = None
         try:
             live = await self.recognition.realtime(language, names, previous)
             if live is None:
                 return ""
+            chunk = bytearray()
             while True:
                 pcm = await queue.get()
                 if pcm is None:
-                    return await live.commit()
-                await live.send(pcm)
+                    return await live.commit(bytes(chunk))
+                chunk.extend(pcm)
+                if len(chunk) >= RATE * 2 // 10:  # 100 ms of mono PCM16
+                    await live.send(bytes(chunk))
+                    chunk.clear()
         except (VoiceError, OSError, ValueError, RuntimeError, asyncio.TimeoutError) as error:
             reason = redact(str(error))[:160] or type(error).__name__
             log.warning(say(f"实时识别失败，改用录音上传（{reason}）",
@@ -192,7 +204,9 @@ class Listener:
             return ""
         finally:
             if live is not None:
-                await live.close()
+                # A slow WebSocket close handshake must not hold up the player's turn.
+                with suppress(asyncio.TimeoutError, OSError):
+                    await asyncio.wait_for(live.close(), 0.25)
 
     def filter_transcript(self, text: str, npc_turn: bool) -> str:
         text = text.strip()

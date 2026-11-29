@@ -7,7 +7,7 @@ DEFAULT_REFUSALS = ["作为一个AI", "作为AI", "作为一个人工智能", "�
                     "I'm sorry, but I can't", "I cannot assist", "I can't assist"]
 
 register(
-    Setting("first_line_grace_ms", "int", 180, "conversation", "首句末尾等待（毫秒）", "First sentence grace (ms)",
+    Setting("first_line_grace_ms", "int", 60, "conversation", "首句末尾等待（毫秒）", "First sentence grace (ms)",
             "收到完整首句后允许标点和引号跟上。模型暂时没有继续输出时，等待这段时间再开始合成。0 表示等下一段输出。",
             "Allow trailing punctuation to arrive after a complete first sentence. When output pauses, start speech "
             "after this delay. Set 0 to wait for the next response chunk.", minimum=0, maximum=1500, advanced=True),

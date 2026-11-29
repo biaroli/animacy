@@ -60,7 +60,7 @@ async def _serve(data_dir: Path, host: str | None, port: int | None,
 
     data_dir.mkdir(parents=True, exist_ok=True)
     settings = Settings(data_dir / "settings.json")
-    if initial_game and (native_only or not settings.is_set("game")):
+    if initial_game and not native_only and not settings.is_set("game"):
         settings.set("game", initial_game, save=False)
     set_language(settings["ui_language"])
     log_file = setup_logging(data_dir)
@@ -70,7 +70,8 @@ async def _serve(data_dir: Path, host: str | None, port: int | None,
         log.error(say(f"监听地址 {host} 不是本机，必须先设置访问口令（access_token）",
                       f"{host} is not a loopback address; set access_token first"))
         return 2
-    services = Services(settings, data_dir, host=host, native_only=native_only)
+    services = Services(settings, data_dir, host=host, native_only=native_only,
+                        game=initial_game if native_only else None)
     app = create_app(services)
     runner = web.AppRunner(app, access_log=None)
     await runner.setup()
@@ -98,7 +99,8 @@ def main(argv: list[str] | None = None, *, native_only: bool = False) -> int:
     serve.add_argument("--data-dir", help="data folder (default: ANIMACY_DATA_DIR or Documents/My Games/Animacy)")
     serve.add_argument("--host", help="listen address (default from settings: 127.0.0.1)")
     serve.add_argument("--port", type=int, help="port (default from settings: 4999)")
-    serve.add_argument("--game", choices=("skyrim", "skyrimvr"), help="initial game profile for a new data folder")
+    serve.add_argument("--game", choices=("skyrim", "skyrimvr", "fallout4", "fallout4vr"),
+                       help="initial game profile for a new data folder")
     serve.add_argument("--parent-pid", type=int, help=argparse.SUPPRESS)
     sub.add_parser("check", help="import every module and validate bundled data")
     sub.add_parser("version", help="print the version")

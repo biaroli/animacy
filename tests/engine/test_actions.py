@@ -129,6 +129,27 @@ def test_unrequested_unfollow_and_wait_are_dropped():
     assert {r for _, r in engine.turns[conv.id].dropped} == {"the player did not ask for it"}
 
 
+def test_quoted_hypothetical_and_negated_requests_do_not_drive_movement():
+    for text in ("别跟过来。", "如果我说跟我来，你会怎么做？", "小帕说：“跟我来。”", "你为什么要跟我来？",
+                 'She said "follow me".', "They asked about 'follow me'.", "小帕说：“跟我来", "Do not ever follow me."):
+        conv, engine = setup(said=text)
+        assert not engine.immediate(conv, conv._gen), text
+        assert not run(tool_payloads(engine, conv, ("follow_player", '{"source":["小帕"]}'))), text
+
+
+def test_independent_commands_and_late_correction_resolve_per_recipient():
+    for divider in ("。", "，"):
+        conv, engine = setup(player(), xiaopa(), xiaohong(), said=f"小帕，在这里等我{divider}小红，跟我来。")
+        sent = [item.actions[0] for item in engine.immediate(conv, conv._gen)]
+        assert [(item["identifier"], item["arguments"]["source"]) for item in sent] == [
+            ("mantella_npc_wait", ["小帕"]), ("mantella_npc_follow", ["傲达威英"])]
+    conv, engine = setup(said="跟我来。算了，在这里等我。")
+    assert ids(engine.immediate(conv, conv._gen)) == ["mantella_npc_wait"]
+    for polite in ("你能跟我来吗？", "如果方便的话，请跟我来。", "If you don't mind, follow me."):
+        conv, engine = setup(said=polite)
+        assert ids(engine.immediate(conv, conv._gen)) == ["mantella_npc_follow"]
+
+
 def test_no_actions_on_a_turn_where_the_player_said_nothing():
     conv, engine = setup(player(), xiaopa(), xiaohong(), said=None)
     conv._add_user("", system_note="碧落琉琴没说话。", banter=True)

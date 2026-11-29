@@ -13,6 +13,7 @@ from aiohttp import web
 
 from animacy.core.log import say
 from animacy.core.files import atomic_write_json
+from animacy.core.paths import native_plugin_log
 from animacy.core.secrets import describe_source, redact, resolve
 from animacy.core.settings import SettingsUpdateError, definitions
 from animacy.engine.characters import Character
@@ -89,6 +90,7 @@ class SettingsUI:
         app.router.add_get("/v1/settings", self.values)
         app.router.add_put("/v1/settings", self.update)
         app.router.add_get("/v1/status", self.status)
+        app.router.add_get("/v1/logs/{kind:service|plugin}", self.log_tail)
         app.router.add_get("/v1/status/stream", self.stream)
         app.router.add_get("/v1/actions", self.actions)
         app.router.add_get("/v1/characters", self.characters)
@@ -161,6 +163,31 @@ class SettingsUI:
 
     async def status(self, _: web.Request) -> web.Response:
         return web.json_response(self._status(), headers={"Cache-Control": "no-store"})
+
+    async def log_tail(self, request: web.Request) -> web.Response:
+        def tail() -> str:
+            plugin = request.match_info["kind"] == "plugin"
+            path = native_plugin_log(self.services.profile.id) if plugin else (
+                self.services.data_dir / "logs" / "animacy.log" if self.services.data_dir else None)
+            if path:
+                try:
+                    with path.open("rb") as stream:
+                        start = max(0, stream.seek(0, 2) - 65536)
+                        stream.seek(start)
+                        chunk = stream.read(65536)
+                    if start:
+                        chunk = chunk.partition(b"\n")[2]
+                    lines = chunk.decode("utf-8", errors="replace").splitlines()
+                    if lines:
+                        return redact("\n".join(lines[-200:]))
+                except FileNotFoundError:
+                    pass
+            if plugin:
+                return say("还没有游戏插件日志。请通过脚本扩展启动游戏。", "No plugin log yet. Start the game through its script extender.")
+            return say("还没有服务日志。", "No service log yet.")
+
+        return web.Response(text=await asyncio.to_thread(tail), content_type="text/plain",
+                            headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
     async def stream(self, request: web.Request) -> web.WebSocketResponse:
         socket = web.WebSocketResponse(heartbeat=20)

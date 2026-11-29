@@ -50,7 +50,7 @@ class Services:
     """Everything a request handler may need, created once per server."""
 
     def __init__(self, settings: Settings, data_dir: str | Path | None, *, host: str | None = None,
-                 native_only: bool = False):
+                 native_only: bool = False, game: str | None = None):
         self.settings = settings
         self.data_dir = Path(data_dir) if data_dir is not None else None
         self.keys = KeyStore(self.data_dir)
@@ -61,7 +61,7 @@ class Services:
         self.host = host or settings["server_host"]
         self.native_only = native_only
         self.profiles = load_profiles(self.data_dir)
-        self.profile = self.profiles.get(settings["game"], self.profiles["generic"])
+        self.profile = self.profiles.get(game or settings["game"], self.profiles["generic"])
         self.memory = MemoryStore(self.data_dir, settings, self.chain) if self.data_dir is not None else NullMemory()
         self.voice = VoiceServices(settings, self.keys)
         self.vision = Vision(settings)

@@ -14,9 +14,12 @@ from aiohttp import WSMsgType, web
 
 from animacy.protocols import bethesda_http, bethesda_keys as k
 from animacy.vision.window import png_rgb
+from animacy.voice.capture import Listener
 from animacy.voice.audio import read_wav
 from animacy.voice.http import VoiceError
 from animacy.voice.stt_providers import LiveTranscript
+from animacy.voice.tts_providers import Speech
+from animacy.engine.characters import Character
 from tests.engine.helpers import make_settings
 from tests.fakes import fake_openai as f
 from tests.fakes.fake_stt import FakeSTT
@@ -40,6 +43,27 @@ async def microphone_frames(_device):
     finally:
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
+
+
+def test_group_tts_shares_one_voice_lookup_and_recovers_after_empty_response():
+    requests = []
+
+    async def read(*args, **kwargs):
+        requests.append(args)
+        await asyncio.sleep(0)
+        return json.dumps({"voices": [] if len(requests) == 1 else [
+            {"voice_id": "f", "labels": {"gender": "female"}}, {"voice_id": "m", "labels": {"gender": "male"}}]})
+
+    async def replay():
+        speech = Speech(None, None, SimpleNamespace(read=read))
+        async def voice(actor):
+            return await speech._get_eleven_voice("http://localhost", "", {}, actor)
+
+        with pytest.raises(VoiceError):
+            await voice(Character("A"))
+        assert await asyncio.gather(voice(Character("A", gender=1)), voice(Character("B"))) == ["f", "m"]
+        assert len(requests) == 2
+    run(replay())
 
 
 def test_live_voice_backup_and_native_wav_input_use_no_auth(fake_llm, tmp_path):
@@ -120,6 +144,59 @@ def test_realtime_stt_keeps_an_error_that_arrived_before_commit():
         finally:
             await live.close()
 
+    run(replay())
+
+
+def test_live_asr_batches_frames_and_commits_the_tail_on_release(fake_llm):
+    settings = make_settings(fake_llm)
+    packets = []
+
+    class Stream:
+        async def send(self, pcm):
+            packets.append(pcm)
+
+        async def commit(self, pcm):
+            packets.append(pcm)
+            return "在这里等我"
+
+        async def close(self):
+            pass
+
+    async def replay():
+        async def connect(*args):
+            return Stream()
+
+        listener = Listener(settings, SimpleNamespace(realtime=connect))
+        queue = asyncio.Queue()
+        frames = [bytes([n]) * 640 for n in range(13)]
+        for frame in frames:
+            queue.put_nowait(frame)
+        queue.put_nowait(None)
+        result = await listener.stream_transcript(queue, "zh", [], "")
+        assert result == "在这里等我" and list(map(len, packets)) == [3200, 3200, 1920]
+        assert b"".join(packets) == b"".join(frames)
+    run(replay())
+
+
+def test_final_asr_timeout_cancels_stream_and_uploads_complete_pcm_once(fake_llm):
+    settings = make_settings(fake_llm, stt_final_timeout=0.3)
+    uploads = []
+    frames = [b"\x01\x00" * 320, b"\x02\x00" * 320]
+
+    async def upload(wav, language, names):
+        uploads.append(wav)
+        return "跟我来"
+
+    async def replay():
+        listener = Listener(settings, SimpleNamespace(transcribe=upload))
+        pending = asyncio.create_task(asyncio.sleep(30))
+        assert await asyncio.wait_for(listener.final_text(frames, pending, "zh", []), 2) == "跟我来"
+        assert pending.cancelled() and len(uploads) == 1
+        with wave.open(io.BytesIO(uploads[0])) as audio:
+            assert audio.readframes(640) == b"".join(frames)
+        committed = asyncio.create_task(asyncio.sleep(0, result="等等"))
+        assert await listener.final_text(frames, committed, "zh", []) == "等等"
+        assert len(uploads) == 1
     run(replay())
 
 

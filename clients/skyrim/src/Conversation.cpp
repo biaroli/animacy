@@ -213,9 +213,13 @@ void Conversation::ApplyActions(const std::shared_ptr<Run>& run, json list)
 		context.invite = [this](RE::Actor* actor) { Join(actor); };
 		for (const auto& action : list) {
 			if (action.is_object()) {
-				auto note = actions::Run(action, context);
-				if (!note.empty()) {
-					Notice(std::move(note));
+				try {
+					auto note = actions::Run(action, context);
+					if (!note.empty()) {
+						Notice(std::move(note));
+					}
+				} catch (const json::exception& error) {
+					SKSE::log::warn("skipping malformed game action: {}", error.what());
 				}
 			}
 		}

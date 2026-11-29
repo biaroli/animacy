@@ -1,0 +1,43 @@
+cmake_minimum_required(VERSION 3.24)
+project(AnimacyFallout4 LANGUAGES CXX)
+
+include(FetchContent)
+FetchContent_Declare(commonlib
+    GIT_REPOSITORY https://github.com/alandtse/CommonLibF4.git
+    GIT_TAG 15f504eacd90df1e586767c02f21a5f329c3f821
+    SOURCE_SUBDIR CommonLibF4)
+set(ENABLE_FALLOUT_NG OFF CACHE BOOL "" FORCE)
+set(ENABLE_FALLOUT_VR OFF CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(commonlib)
+find_package(nlohmann_json CONFIG REQUIRED)
+add_library(FalloutDialogue STATIC Dialogue.cpp ../skyrim/src/Http.cpp ../skyrim/src/Wav.cpp)
+target_compile_features(FalloutDialogue PUBLIC cxx_std_23)
+target_compile_options(FalloutDialogue PRIVATE /utf-8)
+target_compile_definitions(FalloutDialogue PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_include_directories(FalloutDialogue PUBLIC . ../skyrim/src)
+target_precompile_headers(FalloutDialogue PRIVATE WindowsPCH.h)
+target_link_libraries(FalloutDialogue PUBLIC nlohmann_json::nlohmann_json winhttp winmm)
+add_library(AnimacyFallout4Runtime SHARED main.cpp Version.cpp)
+target_compile_features(AnimacyFallout4Runtime PRIVATE cxx_std_23)
+target_compile_options(AnimacyFallout4Runtime PRIVATE /utf-8 /bigobj)
+target_include_directories(AnimacyFallout4Runtime PRIVATE ../skyrim/src)
+target_precompile_headers(AnimacyFallout4Runtime PRIVATE PCH.h)
+target_link_libraries(AnimacyFallout4Runtime PRIVATE CommonLibF4::CommonLibF4 FalloutDialogue)
+install(TARGETS AnimacyFallout4Runtime RUNTIME DESTINATION F4SE/Plugins/Animacy)
+add_library(AnimacyFallout4 SHARED Loader.cpp Version.cpp)
+target_compile_features(AnimacyFallout4 PRIVATE cxx_std_23)
+target_link_libraries(AnimacyFallout4 PRIVATE CommonLibF4::CommonLibF4)
+install(TARGETS AnimacyFallout4 RUNTIME DESTINATION F4SE/Plugins)
+include(CTest)
+if(BUILD_TESTING)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_executable(fallout_replay tests/replay.cpp)
+    target_compile_options(fallout_replay PRIVATE /utf-8)
+    target_precompile_headers(fallout_replay PRIVATE WindowsPCH.h)
+    target_link_libraries(fallout_replay PRIVATE FalloutDialogue)
+    add_test(NAME fallout_dialogue COMMAND ${CMAKE_COMMAND} -E env
+        "ANIMACY_FALLOUT_REPLAY=$<TARGET_FILE:fallout_replay>"
+        "ANIMACY_FALLOUT_DLL=$<TARGET_FILE:AnimacyFallout4>"
+        ${Python3_EXECUTABLE} -m pytest -q tests/test_fallout_client.py)
+    set_tests_properties(fallout_dialogue PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../..")
+endif()

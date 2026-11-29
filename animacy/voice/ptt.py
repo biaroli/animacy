@@ -9,8 +9,7 @@ from typing import Callable
 
 from animacy.core.log import say
 from animacy.engine.conversation import Conversation
-from animacy.voice.audio import pcm_wav
-from animacy.voice.capture import RATE, Listener, _dbfs, hotkey_code
+from animacy.voice.capture import Listener, _dbfs, hotkey_code
 from animacy.voice.http import VoiceError
 
 log = logging.getLogger("animacy.voice")
@@ -130,10 +129,8 @@ class PushToTalk:
 
     async def _transcribe(self, record: RecordedSpeech, released: float) -> TranscribedSpeech | None:
         try:
-            text = await record.realtime if record.realtime is not None else ""
-            if not text:
-                text = await self.listener.recognition.transcribe(
-                    pcm_wav(b"".join(record.frames), RATE), self.conversation.language, self.conversation.roster.names())
+            text = await self.listener.final_text(record.frames, record.realtime, self.conversation.language,
+                                                  self.conversation.roster.names())
             text = self.listener.filter_transcript(text, npc_turn=False)
             return TranscribedSpeech(text, released, asyncio.get_running_loop().time()) if text else None
         except (VoiceError, ValueError, RuntimeError, OSError, asyncio.TimeoutError) as error:

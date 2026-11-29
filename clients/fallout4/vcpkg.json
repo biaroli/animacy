@@ -1,0 +1,5 @@
+{
+  "name": "animacy-fallout4",
+  "version-string": "0.1",
+  "dependencies": ["rapidcsv", "rsm-mmio", "spdlog", "nlohmann-json"]
+}

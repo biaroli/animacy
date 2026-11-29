@@ -461,7 +461,19 @@ function renderOverview() {
     paused.append(list);
     parts.push(paused);
   }
-  mount.replaceChildren(...parts);
+  const logs = node("p");
+  function logLink(kind, label) {
+    const link = node("a", label);
+    link.href = "/v1/logs/" + kind;
+    link.target = "_blank";
+    link.rel = "noopener";
+    return link;
+  }
+  logs.append(logLink("service", tr("查看最近 200 行服务日志", "Read the last 200 service log lines")));
+  if (["skyrim", "skyrimvr", "fallout4"].includes(status.game)) {
+    logs.append(" · ", logLink("plugin", tr("游戏插件日志", "Game plugin log")));
+  }
+  mount.replaceChildren(...parts, logs);
 }
 
 /* ---- tools ---- */

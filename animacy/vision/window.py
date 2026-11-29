@@ -33,6 +33,14 @@ def _user32():
     return user
 
 
+def _matches_title(wanted: str, actual: str) -> bool:
+    actual = actual.casefold()
+    compact = wanted.replace(" ", "")
+    if compact in ("fallout4", "fallout4vr", "skyrimspecialedition", "skyrimvr"):
+        return actual.strip().replace(" ", "") == compact
+    return wanted in actual
+
+
 def key_source(title: str):
     """Poll a key while the matching game window is foreground."""
     if os.name != "nt":
@@ -41,7 +49,7 @@ def key_source(title: str):
     lookup = title.casefold()
 
     def down(key: int) -> bool:
-        if lookup and lookup not in _window_title(user, user.GetForegroundWindow()).casefold():
+        if lookup and not _matches_title(lookup, _window_title(user, user.GetForegroundWindow())):
             return False
         return bool(user.GetAsyncKeyState(key) & 0x8000)
 
@@ -70,7 +78,7 @@ def png_rgb(width: int, height: int, bgra: bytes) -> bytes:
 def _find(user, title: str):
     wanted = title.casefold()
     foreground = user.GetForegroundWindow()
-    if wanted in _window_title(user, foreground).casefold():
+    if _matches_title(wanted, _window_title(user, foreground)):
         return foreground
     callback_type = ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
     result = None
@@ -78,7 +86,7 @@ def _find(user, title: str):
     @callback_type
     def collect(hwnd, _):
         nonlocal result
-        if user.IsWindowVisible(hwnd) and wanted in _window_title(user, hwnd).casefold():
+        if user.IsWindowVisible(hwnd) and _matches_title(wanted, _window_title(user, hwnd)):
             result = hwnd
             return False
         return True

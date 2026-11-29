@@ -30,7 +30,12 @@ class Vision:
         try:
             image = await asyncio.wait_for(asyncio.shield(self._capture), 0.55)
         except (OSError, ValueError, asyncio.TimeoutError) as error:
-            log.debug("%s", say(f"游戏画面抓取失败（{type(error).__name__}）",
-                                f"Game capture unavailable ({type(error).__name__})"))
+            log.info("%s", say(f"没有取得游戏画面（{type(error).__name__}），本轮使用场景信息。",
+                               f"Game capture failed ({type(error).__name__}). Using scene data for this turn."))
             return None
-        return "data:image/png;base64," + base64.b64encode(image).decode("ascii") if image else None
+        if not image:
+            log.info("%s", say("没有取得游戏画面，请检查游戏窗口是否已最小化或标题是否匹配。",
+                               "No game image. Check the window title and whether the game is minimized."))
+            return None
+        log.info("%s", say("本轮已取得游戏窗口截图。", "Captured the game window for this turn."))
+        return "data:image/png;base64," + base64.b64encode(image).decode("ascii")

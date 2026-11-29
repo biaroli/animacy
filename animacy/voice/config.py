@@ -181,6 +181,10 @@ register(
     Setting("stt_realtime_model", "str", "", "stt", "实时识别模型", "Realtime recognition model",
             "留空用 scribe_v3_live（识别最准、出字最快）。", "Empty uses scribe_v3_live (most accurate, fastest final text).",
             advanced=True),
+    Setting("stt_final_timeout", "float", 1.2, "stt", "松键后等实时转写（秒）", "Wait for final transcript after release (s)",
+            "超过这段时间还没有最终文本，就关闭本次实时连接，用完整录音上传识别。",
+            "If the final text has not arrived, close this stream and transcribe the complete recording by upload.",
+            minimum=0.3, maximum=8, advanced=True),
     Setting("stt_prompt", "str", "", "stt", "识别提示词", "Recognition prompt",
             "发给 OpenAI 兼容服务的 prompt。留空时中文用“以下是普通话的句子，请使用简体中文。”并带上对话里的人名。",
             "Prompt for OpenAI-compatible services. Empty: for Chinese a sentence asking for Mandarin in simplified "

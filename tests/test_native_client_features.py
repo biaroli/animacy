@@ -3,12 +3,14 @@ action names, and a session that only offers the actions the client can carry ou
 from __future__ import annotations
 
 import asyncio
+import json
 from contextlib import asynccontextmanager
 
 import pytest
 
 from animacy.engine.actions import load_catalogue
 from animacy.protocols.native_v1 import client_action_names, named_actions
+from animacy.vision.window import png_rgb
 from tests.engine.helpers import make_settings
 from tests.fakes import fake_openai as f
 from tests.helpers import run
@@ -18,6 +20,36 @@ from tests.test_voice_integration import microphone_frames
 
 FOLLOW = next(a for a in load_catalogue() if a.identifier == "mantella_npc_follow")
 FOLLOW_PHRASE = FOLLOW.fast["zh"][0]
+
+
+@pytest.mark.parametrize(("game", "window"), [("skyrim", "Skyrim Special Edition"), ("fallout4", "Fallout4")])
+def test_native_vision_and_equipment_reach_the_same_turn(fake_llm, tmp_path, game, window):
+    fake_llm.script("npc-model", f.answer("我看见了。"))
+    settings = make_settings(fake_llm, vision_mode="on_request", automatic_greeting=False)
+    roster = [dict(ACTORS[0], equipment={"right_hand": "玩家的手杖"}),
+              dict(ACTORS[1], equipment={"LeftHand": "随从的火把"})]
+
+    async def replay():
+        async with server(settings, tmp_path, native_only=True) as (client, services):
+            windows = []
+
+            def capture(title, _size):
+                windows.append(title)
+                return png_rgb(1, 1, b"\x20\x80\xaa\x00")
+
+            services.vision.capture = capture
+            response = await client.post("/v1/sessions", json={"game": game, "actors": roster,
+                                         "context": {"location": "试验大厅", "hour": 18}})
+            session = (await response.json())["session_id"]
+            reply = await client.post(f"/v1/sessions/{session}/input", json={"text": "看看我们手里拿的东西。"})
+            assert reply.status == 202
+            await _until(client, session, "line")
+            assert windows == [window]
+        request = next(r.json for r in fake_llm.chat_requests() if r.json.get("stream"))
+        prompt = json.dumps(request["messages"], ensure_ascii=False)
+        assert all(s in prompt for s in ("image_url", "试验大厅", "玩家的手杖", "随从的火把"))
+
+    run(replay())
 
 
 def test_action_payloads_carry_the_short_name():
@@ -67,9 +99,10 @@ def test_push_to_talk_session_reports_the_key_and_what_was_heard(fake_llm, tmp_p
     run(replay())
 
 
-def test_voice_handoff_keeps_delivered_lines_and_resumes_after_silence(fake_llm, tmp_path):
+@pytest.mark.parametrize("game", ["skyrim", "fallout4"])
+def test_voice_handoff_keeps_delivered_lines_and_resumes_after_silence(fake_llm, tmp_path, game):
     fake_llm.script("npc-model", f.answer("第一句已经听完。", "第二句说到这里。"), f.answer("轮到你说。"))
-    settings = make_settings(fake_llm, game="skyrim", automatic_greeting=True,
+    settings = make_settings(fake_llm, game=game, automatic_greeting=True,
                              stt_service="openai", ptt_min_press_seconds=0.06, actions_mode="off")
 
     async def replay():

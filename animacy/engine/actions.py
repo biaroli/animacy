@@ -37,7 +37,12 @@ from animacy.llm.client import ToolCall
 
 log = logging.getLogger("animacy.actions")
 CATALOGUE = Path(__file__).resolve().parents[1] / "data" / "actions" / "bethesda.json"
-_NEGATION = re.compile(r"(?:别|不|不用|不要|没|甭|莫|don't |do not |never |no need to )$", re.IGNORECASE)
+_NEGATION = re.compile(r"(?:(?:别|不|不用|不要|没|甭|莫)(?:再|急着|马上|跟着|跟)?\s*|"
+                       r"(?:don't|don’t|do not|never|no need to)\s+(?:ever\s+)?)$", re.IGNORECASE)
+_QUOTED = re.compile(r"""“[^”]*(?:”|$)|「[^」]*(?:」|$)|『[^』]*(?:』|$)|"[^"]*(?:"|$)|(?<!\w)'[^']+'(?!\w)""")
+_POLITE_PREFIX = re.compile(r"^(?:如果(?:你)?方便(?:的话)?|if you (?:don't|don’t|do not) mind)\s*[,，]\s*", re.I)
+_MENTION_ONLY = re.compile(r"如果|假如|假设|要是|为什么|为何|(?:他说|她说|我刚才说过)|"
+                           r"\b(?:what if|if (?:i|you|we)|why (?:did|do|are|would)|(?:he|she|they) said)\b", re.I)
 _ALL_WORDS = re.compile(r"你们|你俩|你们俩|大家|都|一起|全体|everyone|all of you|you two|both of you|guys", re.I)
 _WAIT_RETURN_PREFIX = re.compile(r"等我[ \t]*(?:[，,][ \t]*)?$")
 
@@ -123,12 +128,23 @@ def phrase_spans(text: str, phrase: str) -> list[tuple[int, int]]:
         found = [(m.start(), m.end()) for m in re.finditer(re.escape(needle), lowered)]
     if needle == "回来":
         found = [(s, e) for s, e in found if not _WAIT_RETURN_PREFIX.search(lowered[:s])]
-    negated_ok = phrase.startswith(("别", "不", "don't", "stop"))
-    return [(s, e) for s, e in found if negated_ok or not _NEGATION.search(lowered[max(0, s - 8):s])]
+    return [(s, e) for s, e in found if not _NEGATION.search(lowered[max(0, s - 32):s])]
 
 
 def phrase_in(text: str, phrase: str) -> bool:
     return bool(phrase_spans(text, phrase))
+
+
+def command_clauses(text: str) -> list[str]:
+    """Keep direct requests, including polite questions. Examples and reported speech stay in dialogue."""
+    unquoted = _QUOTED.sub(" ", text)
+    parts = (_POLITE_PREFIX.sub("", part.strip()) for part in re.split(r"[。！？!?；;\n]|\.(?=\s|$)", unquoted))
+    return [part for part in parts if part and not _MENTION_ONLY.search(part)]
+
+
+def action_sources(payload: dict) -> set[str]:
+    names = payload.get("arguments", {}).get("source") or []
+    return {names} if isinstance(names, str) else set(names)
 
 
 def longest_matches(text: str, candidates: list[tuple[Any, list[str]]]) -> list[Any]:
@@ -322,38 +338,34 @@ class ActionEngine:
         window = self.settings["actions_repeat_turns"]
         if window <= 0:
             return False
-        sources = set(payload.get("arguments", {}).get("source", []) or [])
+        sources = action_sources(payload)
         for past in self.history.get(conv.id, []):
             if gen - past.gen > window:
                 continue
             for sent in past.sent:
                 if sent["identifier"] != payload["identifier"]:
                     continue
-                before = set(sent.get("arguments", {}).get("source", []) or [])
+                before = action_sources(sent)
                 if not sources or not before or sources & before:
                     return True
         return False
 
     def requested(self, action: ActionDef, text: str) -> bool:
-        return bool(text) and any(phrase_in(text, p) for p in action.patterns())
+        return any(phrase_in(clause, p) for clause in command_clauses(text) for p in action.patterns())
 
     def _drop(self, turn: TurnActions, action: ActionDef, reason_zh: str, reason_en: str) -> None:
         turn.dropped.append((action.identifier, reason_en))
         log.info(say(f"动作：没有执行「{action.label_zh}」，{reason_zh}", f"Action: not doing \"{action.label_en}\", "
                      f"{reason_en}"))
 
-    def _targets_from_text(self, conv: Any, text: str, action: ActionDef) -> list[Character]:
+    def _targets_from_text(self, conv: Any, command: str, previous: str) -> list[Character]:
         npcs = conv.roster.npcs
-        clauses = [part for part in re.split(r"[。！？!?；;\n]", text) if part.strip()]
-        index = next((i for i, part in enumerate(clauses) if self.requested(action, part)), None)
-        command = clauses[index] if index is not None else text
         named = [c for c in npcs if conv.roster.named_in(command, c)]
         if named:
             return named
         if len(npcs) == 1 or _ALL_WORDS.search(command):
             return npcs
-        if index is not None and index > 0:
-            previous = clauses[index - 1]
+        if previous:
             address = [c for c in npcs if conv.roster.named_in(previous, c)]
             if address:
                 return address
@@ -385,23 +397,44 @@ class ActionEngine:
             return []
         turn = self._turn(conv, gen)
         candidates = [(a, [p for items in a.fast.values() for p in items]) for a in self.available(conv)]
-        forced = self._forced(conv, text)
         found: list[tuple[ActionDef, list[Character]]] = []
-        groups_taken: set[str] = set()
-        matched = [forced] if forced is not None else longest_matches(text, [(a, p) for a, p in candidates if p])
-        for action in matched:
-            if action.group and action.group in groups_taken:
-                continue
-            targets = self._targets_from_text(conv, text, action)
-            if not targets:
-                continue
-            found.append((action, targets))
-            if action.group:
+        previous = ""
+        clauses = []
+        aliases = tuple(v.casefold() for v, npc in conv.roster.speaker_variants() if not npc.is_player)
+        for sentence in command_clauses(text):
+            current = ""
+            for phrase in re.split(r"(?<=[，,])", sentence):
+                # A newly addressed character starts a second order; keep lists of recipients together.
+                if (current and phrase.lstrip().casefold().startswith(aliases)
+                        and longest_matches(current, candidates)):
+                    clauses.append(current)
+                    current = ""
+                current += phrase
+            clauses.append(current)
+        for clause in clauses:
+            forced = self._forced(conv, clause)
+            matched = [forced] if forced else longest_matches(clause, candidates)
+            groups_taken: set[str] = set()
+            for action in matched:
+                if action.group and action.group in groups_taken:
+                    continue
+                targets = self._targets_from_text(conv, clause, previous)
+                if not targets:
+                    continue
+                # "Piper wait. Nick follow." has two recipients. A correction for Piper replaces only her order.
+                names = {npc.name for npc in targets}
+                for prior, recipients in found:
+                    if prior == action or (action.group and prior.group == action.group):
+                        recipients[:] = [npc for npc in recipients if npc.name not in names]
+                found.append((action, list(targets)))
                 groups_taken.add(action.group)
+            previous = clause
         items = []
         notes = []
         player = conv._player_name()
         for action, targets in found:
+            if not targets:
+                continue
             arguments = self._fill_arguments(conv, action, {"source": [c.name for c in targets]}, targets[0])
             if arguments is None:
                 continue
@@ -431,6 +464,9 @@ class ActionEngine:
             self._drop(turn, action, "这一轮玩家没说话", "the player said nothing this turn")
             return None
         allowed_alone = action.identifier in (self.settings["actions_npc_may_start"] or [])
+        if text and any(p.casefold() in text.casefold() for p in action.patterns()) and not self.requested(action, text):
+            self._drop(turn, action, "指令被否定或仅被提及", "the command was negated or only mentioned")
+            return None
         if action.needs_player_request and not allowed_alone and not self.requested(action, text):
             self._drop(turn, action, "玩家没有要求", "the player did not ask for it")
             return None
@@ -445,10 +481,10 @@ class ActionEngine:
         if not action.allow_repeat and not self.requested(action, text) and self._done_recently(conv, payload, gen):
             self._drop(turn, action, "刚做过，玩家没再要求", "done a moment ago and not asked for again")
             return None
-        sources = set(payload.get("arguments", {}).get("source", []) or [])
+        sources = action_sources(payload)
         for sent in turn.sent:
             sent_action = self.by_id.get(sent["identifier"])
-            sent_sources = set(sent.get("arguments", {}).get("source", []) or [])
+            sent_sources = action_sources(sent)
             same_target = not sources or not sent_sources or sources & sent_sources
             if sent["identifier"] == action.identifier and same_target and not action.allow_repeat:
                 self._drop(turn, action, "这一轮已经做过", "already done this turn")

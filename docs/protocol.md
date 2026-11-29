@@ -1,6 +1,6 @@
 # Animacy 协议
 
-Skyrim 安装包的默认服务地址为 `http://127.0.0.1:4998`。单独运行服务时使用服务设置里的端口。监听非环回地址的服务要求每个 HTTP 请求和 WebSocket 握手带 `Authorization: Bearer <access_token>`。`GET /health` 检查进程，`GET /v1/info` 列出游戏配置和接口能力。
+Skyrim 安装包使用 `http://127.0.0.1:4998`，Fallout 4 安装包使用 `http://127.0.0.1:4997`。单独运行服务时默认使用端口 `4999`。监听非环回地址的服务要求每个 HTTP 请求和 WebSocket 握手带 `Authorization: Bearer <access_token>`。`GET /health` 检查进程，`GET /v1/info` 列出游戏配置和接口能力。
 
 ## 原生 v1
 

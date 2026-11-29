@@ -274,7 +274,7 @@ _SLOTS_HELD = ("righthand", "lefthand")
 
 
 def equipment_text(character: Character, language: str) -> str:
-    eq = {str(k).lower(): v for k, v in (character.equipment or {}).items()}
+    eq = {str(k).lower().replace("_", ""): v for k, v in (character.equipment or {}).items()}
     worn = [str(eq[s]) for s in _SLOTS_WORN if eq.get(s)]
     held = [str(eq[s]) for s in _SLOTS_HELD if eq.get(s)]
     spells = [str(s) for s in (eq.get("spells") or []) if s][:8]
@@ -293,7 +293,8 @@ def equipment_text(character: Character, language: str) -> str:
         parts.append("holding " + ", ".join(held))
     if spells:
         parts.append("knows the spells " + ", ".join(spells))
-    return ("; ".join(parts).capitalize() + ".") if parts else ""
+    description = "; ".join(parts)
+    return description[:1].upper() + description[1:] + "." if description else ""
 
 
 def bio_lines(character: Character, language: str) -> list[str]:
@@ -417,6 +418,9 @@ class PromptBuilder:
                 player_lines.append(relationship)
             if description:
                 player_lines.append(description)
+            gear = equipment_text(player, language)
+            if gear:
+                player_lines.append(player.name + gear if zh else f"{player.name}: {gear}")
         world_text = (world or self.settings["world_description"] or "").strip()
         place = context.location.strip()
         values = {

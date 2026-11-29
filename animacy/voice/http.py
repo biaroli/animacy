@@ -111,7 +111,9 @@ class VoiceHTTP:
 
     def client(self) -> aiohttp.ClientSession:
         if self.session is None or self.session.closed:
-            self.session = aiohttp.ClientSession(connector=aiohttp.TCPConnector(limit_per_host=12), trust_env=False)
+            # Keep TLS connections across an NPC line and the player's next spoken turn.
+            connector = aiohttp.TCPConnector(limit_per_host=12, keepalive_timeout=60)
+            self.session = aiohttp.ClientSession(connector=connector, trust_env=False)
         return self.session
 
     @asynccontextmanager

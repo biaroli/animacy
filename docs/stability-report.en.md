@@ -1,4 +1,25 @@
-# Animacy and Mantella+Parley comparison
+# Animacy speech latency and game client tests
+
+## 2026-11-30 · First audio and commands on both native protocols
+
+Each measurement covers 12 turns per game on one Windows PC. The clock starts when the client submits text. It stops when the client finishes downloading the first playable WAV or receives the requested wait action. The scripted model pauses for 350 ms between sentences. The test synthesizer waits 80 ms. Each cell gives the median / P90 in milliseconds. [Run the benchmark](../tools/measure_realtime.py)
+
+| Game protocol | First WAV, before | First WAV, after | Wait action, after |
+| --- | ---: | ---: | ---: |
+| Skyrim | 296.8 / 307.6 | 172.8 / 202.4 | 4.0 / 4.4 |
+| Fallout 4 | 300.2 / 331.9 | 172.1 / 183.9 | 4.1 / 5.8 |
+
+Separate live probes used the player's configured services. A synthesized Mandarin wait command, replayed at speaking speed, produced a final transcript 598 ms after key release over the realtime connection. The primary model returned its first text in 4.032 s on a short prompt. A mapped character voice using Eleven v4 Turbo delivered its first PCM at 7.795 s and its complete 1.44 s clip at 7.981 s with the packaging runtime. Two synthesis attempts with the development runtime timed out. Each successful timing is a single observation from its own request. Concurrent speakers now share a voice-list request and the speech client keeps idle connections available for reuse for 60 s.
+
+When the model pauses after a complete first sentence, Animacy now gives it 60 ms for trailing punctuation, down from 180 ms. The parser still checks open quotes, abbreviations and incomplete actions. The game plays one sentence at a time while synthesis can work on the next. Microphone recognition, live model generation and sound-device latency require separate measurements. Pipecat documents a similar breakdown of a voice turn. [Pipecat streaming architecture](https://github.com/pipecat-ai/nemotron-january-2026/blob/main/docs/streaming-pipeline-architecture.md)
+
+Push-to-talk captures 20 ms frames, sends 100 ms packets and commits the remaining audio on key release. If final recognition does not arrive within the default 1.2 s window, Animacy sends the saved recording for transcription. Actions consume confirmed text. A partial transcript can still change as the recognizer hears more of a negative command. [Whisper-Streaming paper](https://aclanthology.org/2023.ijcnlp-demo.3/) · [ElevenLabs on committing transcripts and chunk sizes](https://elevenlabs.io/docs/eleven-api/guides/how-to/speech-to-text/realtime/transcripts-and-commit-strategies)
+
+Skyrim SE 1.5.97 was launched through an isolated MO2 profile. Hulda's dialogue option opened a conversation in the Bannered Mare, and her scripted test reply appeared in native subtitles. The compiled Fallout 4 1.10.163 client completed a loopback replay covering speech, playback acknowledgement, push-to-talk and the wait action. A separate replay continued through a missing audio file. Fallout 4 gameplay and same-machine timing against SkyrimNet are still unverified. [Skyrim screenshot](screenshots/skyrim-hulda.png)
+
+A separate launch used a copy of the full MO2 profile and its overwrite directory. It had 979 existing entries plus Animacy enabled, with 482 active plugin entries. Skyrim reached the Chinese main menu. Its log confirmed that Animacy.esp loaded, the input and dialogue handlers registered, and the overlay initialized. The inn dialogue above used the smaller profile.
+
+## 2026-11-21 · Mantella+Parley protocol comparison
 
 2026-11-21. Animacy ran through its normal CLI. Mantella ran from an isolated copy of the installed executable. Both received the same game HTTP requests with scripted model and speech responses. The source installation's file names, sizes and modification times matched before and after. See the [raw results](stability/results-2026-11-21.json).
 

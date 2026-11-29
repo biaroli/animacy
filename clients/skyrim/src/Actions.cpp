@@ -105,14 +105,18 @@ namespace
 {
 	std::string Follow(const std::vector<RE::Actor*>& who)
 	{
+		std::vector<RE::Actor*> accepted;
 		for (const auto actor : who) {
 			if (actor->IsPlayerTeammate()) {
 				SetWaiting(actor, false);  // a follower who was told to wait picks up again
 			} else if (!CallFollowerQuest("SetFollower", static_cast<RE::TESObjectREFR*>(actor))) {
 				SKSE::log::warn("could not make {} a follower", game::Name(actor));
+				continue;
 			}
+			accepted.push_back(actor);
 		}
-		return Joined(who) + Config::Get().Text(" 跟上了你", " follows you");
+		return accepted.empty() ? Config::Get().Text("随从系统没有接受跟随指令。", "The follower system could not accept the request.") :
+			Joined(accepted) + Config::Get().Text(" 已收到跟随指令", " received the follow command");
 	}
 
 	std::string Wait(const std::vector<RE::Actor*>& who)
@@ -130,6 +134,7 @@ namespace
 
 	std::string Unfollow(const std::vector<RE::Actor*>& who)
 	{
+		std::vector<RE::Actor*> accepted;
 		for (const auto actor : who) {
 			if (!actor->IsPlayerTeammate()) {
 				continue;
@@ -138,11 +143,13 @@ namespace
 			const bool done = CallFollowerQuest("SFF_DismissActor", actor, 0, 0) ||
 			                  (InVanillaFollowerSlot(actor) && CallFollowerQuest("DismissFollower", 0, 0));
 			if (!done) {
-				SetWaiting(actor, false);
 				SKSE::log::warn("{} has no follower system Animacy can dismiss them from", game::Name(actor));
+			} else {
+				accepted.push_back(actor);
 			}
 		}
-		return Joined(who) + Config::Get().Text(" 不再跟随你", " stops following you");
+		return accepted.empty() ? Config::Get().Text("请通过该随从的对话菜单解散。", "Use this follower's dialogue menu to dismiss them.") :
+			Joined(accepted) + Config::Get().Text(" 已收到解散指令", " received the dismissal command");
 	}
 
 	std::string Teleport(const std::vector<RE::Actor*>& who)

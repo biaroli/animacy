@@ -183,6 +183,7 @@ class Speech:
         self._weights: dict[str, dict[str, str]] = {}
         self._weight_locks: dict[str, asyncio.Lock] = {}
         self._voice_lists: dict[tuple[str, str], list] = {}
+        self._voice_list_locks: dict[tuple[str, str], asyncio.Lock] = {}
         self._lang_rejected: set[tuple[str, str]] = set()
 
     def _slot(self, backup: bool, speaker: Character) -> VoiceSlot:
@@ -209,8 +210,15 @@ class Speech:
     async def _get_eleven_voice(self, url: str, key: str, headers: dict, actor: Character) -> str:
         cache_key = (url, key)
         if cache_key not in self._voice_lists:
-            raw = await self.transport.read("GET", url + "/v1/voices", headers=headers, timeout=5)
-            self._voice_lists[cache_key] = json.loads(raw).get("voices", [])
+            async with self._voice_list_locks.setdefault(cache_key, asyncio.Lock()):
+                if cache_key not in self._voice_lists:
+                    raw = await self.transport.read("GET", url + "/v1/voices", headers=headers, timeout=5)
+                    data = json.loads(raw)
+                    voices = data.get("voices") if isinstance(data, dict) else None
+                    available = [v for v in voices if isinstance(v, dict) and v.get("voice_id")] if isinstance(voices, list) else []
+                    if not available:
+                        raise VoiceError("No ElevenLabs voice is configured or available")
+                    self._voice_lists[cache_key] = available
         voices = self._voice_lists[cache_key]
         gender = "female" if actor.gender == 1 else "male"
         pool = [voice["voice_id"] for voice in voices

@@ -1,6 +1,6 @@
 # Animacy protocol
 
-The default address is `http://127.0.0.1:4999`. Non-loopback listeners require `Authorization: Bearer <access_token>` on HTTP requests and WebSocket handshakes. Use `GET /health` to see if the process is reachable and `GET /v1/info` for profiles and capabilities.
+The Skyrim package uses `http://127.0.0.1:4998`, and the Fallout 4 package uses `http://127.0.0.1:4997`. A standalone service defaults to port `4999`. Non-loopback listeners require `Authorization: Bearer <access_token>` on HTTP requests and WebSocket handshakes. Use `GET /health` to see if the process is reachable and `GET /v1/info` for profiles and capabilities.
 
 ## Native v1
 

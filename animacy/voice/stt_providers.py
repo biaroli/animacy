@@ -44,7 +44,6 @@ class LiveTranscript:
         self.rate = rate
         self.previous_text = previous_text
         self._sent = False
-        self._last = ""
         self._parts: list[str] = []
         self._committed = asyncio.Event()
         self._joiner = "" if language == "zh" else " "
@@ -57,11 +56,10 @@ class LiveTranscript:
                     continue
                 data = json.loads(message.data)
                 event = str(data.get("message_type") or "")
-                if event == "partial_transcript":
-                    self._last = str(data.get("text") or "")
-                elif event in ("committed_transcript", "committed_transcript_with_timestamps"):
-                    if data.get("text"):
-                        self._parts.append(str(data["text"]))
+                if event in ("committed_transcript", "committed_transcript_with_timestamps"):
+                    text = str(data.get("text") or "")
+                    if text and not (event.endswith("with_timestamps") and self._parts[-1:] == [text]):
+                        self._parts.append(text)
                     self._committed.set()
                 elif event.endswith("_error") or event in ("error", "rate_limited", "quota_exceeded"):
                     raise VoiceError(f"Realtime recognition ended ({event})", retryable=True)
@@ -79,11 +77,11 @@ class LiveTranscript:
         await self.socket.send_json(message)
         self._sent = True
 
-    async def commit(self) -> str:
+    async def commit(self, last_pcm: bytes = b"") -> str:
         if not self._reader.done():
             self._committed.clear()
-            await self.send(b"", commit=True)
-            await asyncio.wait_for(self._committed.wait(), 4)
+            await self.send(last_pcm, commit=True)
+            await self._committed.wait()
         if self._reader.done():
             self._reader.result()
         return clean_transcription(self._joiner.join(self._parts))

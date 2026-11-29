@@ -216,7 +216,7 @@ class TurnRun:
                  on_tools_rejected: Callable[[], tuple[dict[str, str], str]] | None = None,
                  on_text: Callable[[int, int, SentenceEvent], None] | None = None,
                  on_pcm: Callable[[int, int, bytes, int], bool] | None = None,
-                 first_line_grace: float = 0.18):
+                 first_line_grace: float = 0.060):
         self.gen = gen
         self.chain = chain
         self.messages = messages
