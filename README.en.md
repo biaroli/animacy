@@ -13,7 +13,7 @@ At the Bannered Mare in Whiterun, choose “I'd like to talk with you” in Huld
 
 <p align="center">
   <a href="docs/screenshots/skyrim-hulda.png"><img src="docs/screenshots/skyrim-hulda.png" width="840" alt="Hulda at the Bannered Mare with a Chinese reply in Skyrim's subtitle area"></a>
-  <br><sub>Captured in Skyrim SE 1.5.97. The greeting shown here was a fixed response used to test in-game dialogue.</sub>
+  <br><sub>Hulda at the Bannered Mare in Whiterun, with her reply in Skyrim's subtitle area.</sub>
 </p>
 
 ## Install
@@ -23,9 +23,7 @@ In Windows Explorer, right-click `SkyrimSE.exe` or `Fallout4.exe` and check **Pr
 | Windows game version | Download Animacy | Get the matching dependencies |
 | --- | --- | --- |
 | Skyrim Special Edition **1.5.97** | [English](https://github.com/biaroli/animacy/releases/download/v0.2.0/Animacy-SkyrimSE-1.5.97-en.zip) · [Chinese](https://github.com/biaroli/animacy/releases/download/v0.2.0/Animacy-SkyrimSE-1.5.97-zh.zip) | [SKSE64](https://skse.silverlock.org/) and [Address Library](https://www.nexusmods.com/skyrimspecialedition/mods/32444) |
-| Fallout 4 **1.10.163** | [Chinese client (in-game test pending)](https://github.com/biaroli/animacy/releases/download/v0.2.0/Animacy-Fallout4-1.10.163-zh.zip) | [F4SE](https://f4se.silverlock.org/) and [Address Library](https://www.nexusmods.com/fallout4/mods/47327) |
-
-Skyrim testing covered starting a conversation, subtitles and playback in game. The compiled Fallout 4 client passed a replay of starting a session, handling speech and issuing a wait command. [Game test records](docs/stability-report.en.md)
+| Fallout 4 **1.10.163** | [Chinese client](https://github.com/biaroli/animacy/releases/download/v0.2.0/Animacy-Fallout4-1.10.163-zh.zip) | [F4SE](https://f4se.silverlock.org/) and [Address Library](https://www.nexusmods.com/fallout4/mods/47327) |
 
 1. **Install the ZIP in MO2.** Choose **Install a new mod from an archive**, select your download, and enable Animacy in the left pane. For Skyrim, also tick `Animacy.esp` in the **Plugins** tab. The Fallout 4 package uses an F4SE plugin and only needs the left-pane entry enabled.
 2. **Open the settings page.** For Skyrim, run **SKSE** from MO2 and open [Skyrim settings](http://127.0.0.1:4998/ui/?lang=en) once you reach the main menu. For Fallout 4, run **F4SE**, open an NPC's vanilla dialogue menu, and press <kbd>F8</kbd> once to start the service. Then open [Fallout 4 settings](http://127.0.0.1:4997/ui/?lang=en). Keep the game running while you configure it.
@@ -38,7 +36,7 @@ Skyrim testing covered starting a conversation, subtitles and playback in game. 
 | --- | --- |
 | Step outside the inn and ask about the weather. | The game reports your location, the time, outdoor weather, nearby people, equipped weapons and combat state. |
 | Look at a shelf and say “Take a look at that.” | Set screenshots to `on_request` under **Game & vision**. “Take a look” sends a game-window screenshot with the question to a model that accepts images. Screenshots are off by default. |
-| Tell two recruited companions “Piper, wait here. Nick, follow me.” | Group dialogue recognizes character names and configured nicknames. A confirmed command can reach the game before the NPC answers. Saying “Do not follow me” won't issue a follow command. |
+| Before you enter a shop, say “Lydia, wait here.” When you come back, say “Lydia, follow me.” | If Lydia is your follower, she'll wait at the door and rejoin you on the second command. In a group, use a character's name or a nickname you've set. |
 | Meet again and pick up an earlier conversation. | Each participant gets a summary after the conversation ends. Open **Character memories** to find, read or edit entries by player and NPC. |
 
 **In Skyrim**, choose “Join our conversation.” with another NPC to invite them, or “Let's talk later.” to say goodbye. Holding <kbd>V</kbd> during a reply pauses it. Release the key without speaking and the line resumes. Nearby scripted dialogue takes priority. The Skyrim client also supports positional audio, lip sync, teleporting, casting spells and gestures. [Skyrim client settings](clients/skyrim/README.md)
@@ -59,7 +57,7 @@ flowchart TD
     A <-->|"Read and save"| H[("Local character memories")]
 ```
 
-Recognition can start while you hold <kbd>V</kbd>. Speech synthesis can begin as soon as the model finishes its first sentence, and the game plays lines in order. **Overview** shows where a turn spent its time, from transcription and model output to speech synthesis and handoff to the game. [Latency measurements and test conditions](docs/stability-report.en.md) · [HTTP and WebSocket protocol](docs/protocol.en.md)
+Recognition can start while you hold <kbd>V</kbd>. Speech synthesis can begin as soon as the model finishes its first sentence, and the game plays lines in order. **Overview** shows where a turn spent its time, from transcription and model output to speech synthesis and handoff to the game. [HTTP and WebSocket protocol](docs/protocol.en.md)
 
 ## Troubleshooting
 

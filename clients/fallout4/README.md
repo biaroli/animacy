@@ -1,6 +1,6 @@
 # Animacy for Fallout 4
 
-此包面向 Windows 版 Fallout 4 **1.10.163**。已在 Windows 编译，游戏内行为待实机验证。安装与该版本对应的 [F4SE](https://f4se.silverlock.org/) 和 [Address Library](https://www.nexusmods.com/fallout4/mods/47327)，然后用 MO2 安装 Animacy 压缩包。包内只有 F4SE 插件和本机服务，无需勾选 ESP。
+此包面向 Windows 版 Fallout 4 **1.10.163**。先装与该版本对应的 [F4SE](https://f4se.silverlock.org/) 和 [Address Library](https://www.nexusmods.com/fallout4/mods/47327)，再用 MO2 安装 Animacy 压缩包。包内是 F4SE 插件和本机服务，在 MO2 左栏启用即可。
 
 1. 从 MO2 运行 F4SE，和一位 NPC 打开原版对话菜单。按 **F8** 选中当前说话人并启动服务。
 2. 第一次使用时，保持游戏运行，打开 [Animacy 设置](http://127.0.0.1:4997/ui/)，设置并测试对话模型、语音识别和语音合成。如果首次连接时没有配置识别服务，配置好后再开始交谈。

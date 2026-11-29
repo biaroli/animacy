@@ -58,7 +58,7 @@ To give an NPC a specific voice, put their display name in **Voice mapping** und
 
 ```json
 {
-  "Iri": "YOUR_IRI_VOICE_ID",
+  "Lydia": "YOUR_LYDIA_VOICE_ID",
   "FemaleEvenToned": "YOUR_FEMALE_EVEN_TONED_VOICE_ID"
 }
 ```
@@ -69,9 +69,9 @@ The game plays speech with lip sync and positional audio. You can adjust volume 
 
 ## NPC actions
 
-Ask a current follower to “wait here” and the game sets their waiting state. Ask them to “follow me” when you want them to catch up.
+With Lydia as your follower, say “Lydia, wait here” before you enter a shop. She'll stay at the door. When you come back, say “Follow me” to have her rejoin you.
 
-In a group you can address two characters in one turn, for example “Piper, wait here. Nick, follow me.” If you correct a movement order for the same person in a later sentence, the last one wins. Asking “What if I said follow me?” lets you discuss an order without sending it to the game.
+In a group you can give separate orders by name. If you correct a movement order for the same person in a later sentence, the last one wins. Asking “What if I said follow me?” lets you discuss an order without sending it to the game.
 
 Under **NPC actions → Per-action controls**, you can switch actions on or off and choose which ones NPCs may start unasked. The game plugin checks whether the action fits the target and their current state. For example, waiting applies to current followers.
 
@@ -84,8 +84,6 @@ Under **NPC actions → Per-action controls**, you can switch actions on or off 
 ## Overview
 
 **Overview** shows the active conversation and the last few turns. Hover over a segment to see how long the model took to start and write the first line, how long speech synthesis took, or how long the handoff to Skyrim took.
-
-Run `python -m tools.measure_realtime` from a checkout with the test dependencies to measure first WAV delivery and direct commands on both games' protocols. [Timings and test conditions](stability-report.en.md)
 
 To investigate a missing reply, open the service log in **Overview**. For an action that did not reach the game, open the game plugin log next to it. Each link shows up to 200 recent lines.
 

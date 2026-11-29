@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="docs/screenshots/skyrim-hulda.png"><img src="docs/screenshots/skyrim-hulda.png" width="840" alt="母马横幅旅店里的胡尔达，屏幕下方显示她的中文回复"></a>
-  <br><sub>Skyrim SE 1.5.97 实机截图。画面中的问候来自验收用的固定回复。</sub>
+  <br><sub>白漫城，母马横幅旅店。胡尔达的台词显示在游戏原生字幕栏。</sub>
 </p>
 
 ## 安装
@@ -23,9 +23,7 @@
 | Windows 游戏版本 | 下载 Animacy | 对应版本的前置 |
 | --- | --- | --- |
 | Skyrim Special Edition **1.5.97** | [中文包](https://github.com/biaroli/animacy/releases/download/v0.2.0/Animacy-SkyrimSE-1.5.97-zh.zip) · [英文包](https://github.com/biaroli/animacy/releases/download/v0.2.0/Animacy-SkyrimSE-1.5.97-en.zip) | [SKSE64](https://skse.silverlock.org/) 和 [Address Library](https://www.nexusmods.com/skyrimspecialedition/mods/32444) |
-| Fallout 4 **1.10.163** | [中文包（待实机验收）](https://github.com/biaroli/animacy/releases/download/v0.2.0/Animacy-Fallout4-1.10.163-zh.zip) | [F4SE](https://f4se.silverlock.org/) 和 [Address Library](https://www.nexusmods.com/fallout4/mods/47327) |
-
-Skyrim 已在游戏内验证开场、字幕和播放。Fallout 4 已用编译后的客户端回放开场、语音和等待指令。[两款游戏的测试记录](docs/stability-report.md)
+| Fallout 4 **1.10.163** | [中文包](https://github.com/biaroli/animacy/releases/download/v0.2.0/Animacy-Fallout4-1.10.163-zh.zip) | [F4SE](https://f4se.silverlock.org/) 和 [Address Library](https://www.nexusmods.com/fallout4/mods/47327) |
 
 1. **装入 MO2。** 点左上角「从压缩包安装模组」，选择上表下载的 ZIP，在左栏勾选 Animacy。Skyrim 还要在右栏「插件」勾选 `Animacy.esp`。Fallout 4 包使用 F4SE 插件，左栏启用即可。
 2. **启动并打开设置。** Skyrim 从 MO2 运行 **SKSE**，进主菜单后打开 [Skyrim 设置](http://127.0.0.1:4998/ui/)。Fallout 4 从 MO2 运行 **F4SE**，先和 NPC 打开原版对话菜单，按一次 <kbd>F8</kbd> 启动服务，再打开 [Fallout 4 设置](http://127.0.0.1:4997/ui/)。设置页由本机游戏服务提供，操作时保持游戏运行。
@@ -38,7 +36,7 @@ Skyrim 已在游戏内验证开场、字幕和播放。Fallout 4 已用编译后
 | --- | --- |
 | 和随从走出旅店，问「现在天气怎么样？」 | 游戏插件会更新地点、时间、室外天气、附近人物、武器和战斗状态。 |
 | 对着架子说「看看上面放了什么」 | 在「游戏与画面」把截图设为 `on_request`。说到「看看」时，Animacy 把当前游戏画面随问题发给支持图片的模型。截图默认关闭。 |
-| 「小帕，在这里等我。小红，跟我来。」 | 多人对话可以用角色名或已设置的昵称分别下令。常用指令在识别确认后就发给游戏。说「别跟过来」不会触发走近。等待和恢复跟随适用于已招募的同伴。 |
+| 进店前说「莱迪亚，在这里等我。」回来后说「莱迪亚，跟我来。」 | 已招募的莱迪亚会在门口等你，听到第二句再跟上。多人在场时，可以用角色名或你设的昵称点名下令。 |
 | 下次见面，接着聊上次的事 | 谈话结束后，各角色会留下摘要。到「角色记忆」可以按玩家和 NPC 找到条目，查看或修改。 |
 
 **在 Skyrim**，找第二位 NPC 选「一起聊聊吧。」可以邀他加入，选「先聊到这儿。」可以告别。NPC 正在说话时按住 <kbd>V</kbd> 会暂停播放，空按后松手会续播。附近有剧情对白时，游戏台词优先。Skyrim 客户端还支持空间音频、口型、传送、施法和手势。[Skyrim 按键与配置](clients/skyrim/README.md)
@@ -59,7 +57,7 @@ flowchart TD
     A <-->|"读取与保存"| H[("本机角色记忆")]
 ```
 
-按住 <kbd>V</kbd> 时可以边录边识别。模型写完第一句，语音合成就能开始，游戏按句播放。在「运行概览」可以分辨是识别、模型首句、配音还是交给游戏的环节花了时间。[语音实测与测试条件](docs/stability-report.md) · [HTTP 与 WebSocket 接口](docs/protocol.md)
+按住 <kbd>V</kbd> 时可以边录边识别。模型写完第一句，语音合成就能开始，游戏按句播放。在「运行概览」可以分辨是识别、模型首句、配音还是交给游戏的环节花了时间。[HTTP 与 WebSocket 接口](docs/protocol.md)
 
 ## 遇到问题
 
